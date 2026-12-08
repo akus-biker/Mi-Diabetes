@@ -11,6 +11,7 @@ import { readGlucose } from '../../src/features/glucose/glucoseInput';
 import { CONTEXT_LABELS } from '../../src/i18n/es';
 import { Button, Chip, Field, Row, Screen, T } from '../../src/ui/components';
 import { showError } from '../../src/ui/confirm';
+import { afterGlucoseSaved } from '../../src/services/notifications/notifications';
 
 const CONTEXTS = Object.keys(CONTEXT_LABELS) as GlucoseContext[];
 
@@ -36,14 +37,16 @@ export default function NuevaGlucemia() {
     if (!g) return;
     setSaving(true);
     try {
-      await addGlucoseReading(db, {
-        ts: Date.now(),
+      const ts = Date.now();
+      const id = await addGlucoseReading(db, {
+        ts,
         valueMgdl: g.mgdl,
         context,
         tagIds: selectedTags,
         note: note.trim() || null,
         confirmed: g.confirmed,
       });
+      await afterGlucoseSaved(db, { id, ts, valueMgdl: g.mgdl }, settings.hypoThreshold);
       bumpData();
       if (g.mgdl < settings.hypoThreshold) {
         Alert.alert('Hipoglucemia', settings.hypoMessage, [{ text: 'Entendido', onPress: () => router.back() }]);

@@ -9,6 +9,7 @@ import { readGlucose } from '../../src/features/glucose/glucoseInput';
 import { timeAgo } from '../../src/i18n/es';
 import { Banner, Button, Field, Screen, T } from '../../src/ui/components';
 import { showError } from '../../src/ui/confirm';
+import { afterGlucoseSaved } from '../../src/services/notifications/notifications';
 
 /** Una medición sirve para el bolo si tiene menos de 15 minutos. */
 const FRESH_MS = 15 * 60_000;
@@ -37,9 +38,11 @@ export default function GlucemiaPaso() {
     if (g.mgdl < settings.hypoThreshold) {
       // La hipo se guarda enseguida y la calculadora queda bloqueada hasta una nueva medición.
       try {
-        await addGlucoseReading(db, {
-          ts: Date.now(), valueMgdl: g.mgdl, context: 'before_meal', confirmed: g.confirmed,
+        const ts = Date.now();
+        const id = await addGlucoseReading(db, {
+          ts, valueMgdl: g.mgdl, context: 'before_meal', confirmed: g.confirmed,
         });
+        await afterGlucoseSaved(db, { id, ts, valueMgdl: g.mgdl }, settings.hypoThreshold);
         bumpData();
       } catch (e) {
         showError(e);
