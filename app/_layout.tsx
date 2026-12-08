@@ -6,6 +6,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DATABASE_NAME, initDatabase } from '../src/data/db/init';
 import { AppProvider } from '../src/features/app/AppContext';
+import { NotificationBridge } from '../src/features/notifications/NotificationBridge';
 import { useIsDark, usePalette } from '../src/ui/theme';
 
 export { ErrorBoundary } from 'expo-router';
@@ -27,6 +28,7 @@ function Navigator() {
       value={{ ...base, colors: { ...base.colors, background: p.bg, card: p.card, text: p.text, primary: p.primary, border: p.border } }}
     >
       <StatusBar style={isDark ? 'light' : 'dark'} />
+      <NotificationBridge />
       <Stack screenOptions={{ headerTitleStyle: { fontSize: 20 }, animation: 'none' }}>
         <Stack.Screen name="index" options={{ title: 'Mi Diabetes' }} />
         <Stack.Screen name="bienvenida" options={{ title: 'Antes de empezar', headerBackVisible: false }} />
@@ -38,6 +40,9 @@ function Navigator() {
         <Stack.Screen name="alimentos/nuevo" options={{ title: 'Nuevo producto' }} />
         <Stack.Screen name="perfil/index" options={{ title: 'Mi tratamiento' }} />
         <Stack.Screen name="ajustes/index" options={{ title: 'Ajustes' }} />
+        <Stack.Screen name="ajustes/recordatorios" options={{ title: 'Recordatorios' }} />
+        <Stack.Screen name="ajustes/zonas" options={{ title: 'Zonas de aplicación' }} />
+        <Stack.Screen name="insulina/nueva" options={{ title: 'Registrar insulina' }} />
       </Stack>
     </ThemeProvider>
   );

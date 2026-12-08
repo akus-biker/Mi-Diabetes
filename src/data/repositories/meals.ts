@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import {
-  type BolusResult, type GlucoseContext, type SegmentLabel,
+  isValidSite, type BolusResult, type GlucoseContext, type SegmentLabel,
   validateEventTime, validateGlucose, validateMealCarbs,
 } from '../../domain';
 import { newId, tzOffsetMin, ValidationError } from './common';
@@ -104,6 +104,8 @@ export interface RegisterMealInput {
   maxBolusU: number;
   rapidInsulinName: string;
   carbsConfirmed?: boolean;
+  /** Zona donde te aplicaste (código de subzona). */
+  siteZone?: string | null;
 }
 
 /**
@@ -125,6 +127,7 @@ export async function registerMealWithBolus(db: SQLiteDatabase, input: RegisterM
   if (u > input.maxBolusU) {
     throw new ValidationError(`La dosis supera tu máximo de ${input.maxBolusU} U`);
   }
+  if (input.siteZone && !isValidSite(input.siteZone)) throw new ValidationError('Zona de aplicación inválida');
   if (input.glucose && 'valueMgdl' in input.glucose) {
     const gv = validateGlucose(input.glucose.valueMgdl);
     if (gv.level === 'reject' || (gv.level === 'confirm' && !input.glucose.confirmed)) {
@@ -175,10 +178,10 @@ export async function registerMealWithBolus(db: SQLiteDatabase, input: RegisterM
         ? (c.result.mealBolusU > 0 ? 'meal_and_correction' : 'correction')
         : 'meal';
       await db.runAsync(
-        `INSERT INTO insulin_doses (id, ts, tz_offset_min, kind, insulin_name, units, purpose,
+        `INSERT INTO insulin_doses (id, ts, tz_offset_min, kind, insulin_name, units, purpose, site_zone,
            bolus_calculation_id, created_at, updated_at)
-         VALUES (?, ?, ?, 'rapid', ?, ?, ?, ?, ?, ?)`,
-        doseId, input.ts, tz, input.rapidInsulinName || null, u, purpose, calcId, now, now,
+         VALUES (?, ?, ?, 'rapid', ?, ?, ?, ?, ?, ?, ?)`,
+        doseId, input.ts, tz, input.rapidInsulinName || null, u, purpose, input.siteZone ?? null, calcId, now, now,
       );
     }
 
@@ -214,7 +217,7 @@ export async function listRecentHistory(db: SQLiteDatabase, limit = 15): Promise
        UNION ALL
        SELECT 'meal', id, ts, total_carbs_g, meal_type FROM meals WHERE deleted_at IS NULL
        UNION ALL
-       SELECT 'dose', id, ts, units, kind FROM insulin_doses WHERE deleted_at IS NULL
+       SELECT 'dose', id, ts, units, kind || '|' || COALESCE(site_zone, '') FROM insulin_doses WHERE deleted_at IS NULL
      ) ORDER BY ts DESC LIMIT ?`,
     limit,
   );

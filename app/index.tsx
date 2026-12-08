@@ -1,6 +1,6 @@
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { formatGlucose, formatNumber, glucoseUnitLabel, formatCarbs, type GlucoseContext, type SegmentLabel } from '../src/domain';
 import { getLatestGlucose, type GlucoseReading } from '../src/data/repositories/glucose';
@@ -8,7 +8,8 @@ import { listRecentHistory, type HistoryEntry } from '../src/data/repositories/m
 import { useApp } from '../src/features/app/AppContext';
 import { useIob } from '../src/features/app/useIob';
 import { mealFlow } from '../src/features/bolus/mealFlow';
-import { CONTEXT_LABELS, SEGMENT_LABELS, formatTime, timeAgo } from '../src/i18n/es';
+import { CONTEXT_LABELS, SEGMENT_LABELS, formatTime, siteLabel, timeAgo } from '../src/i18n/es';
+import { requestPermission } from '../src/services/notifications/notifications';
 import { Banner, Button, Card, Row, Screen, T } from '../src/ui/components';
 import { glucoseColor, usePalette } from '../src/ui/theme';
 
@@ -19,6 +20,12 @@ export default function Home() {
   const iob = useIob();
   const [last, setLast] = useState<GlucoseReading | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const ready = !!settings.disclaimerAcceptedAt && !!profile;
+
+  // La primera vez, Android pide permiso para mostrar notificaciones (recordatorios).
+  useEffect(() => {
+    if (ready) requestPermission().catch(() => {});
+  }, [ready]);
 
   useFocusEffect(
     useCallback(() => {
@@ -84,7 +91,10 @@ export default function Home() {
           router.push('/voy-a-comer/carbos');
         }}
       />
-      <Button big kind="secondary" title="🩸  Cargar glucemia" onPress={() => router.push('/glucemia/nueva')} />
+      <Row gap={8}>
+        <View style={{ flex: 1 }}><Button big kind="secondary" title="🩸 Glucemia" onPress={() => router.push('/glucemia/nueva')} /></View>
+        <View style={{ flex: 1 }}><Button big kind="secondary" title="💉 Insulina" onPress={() => router.push('/insulina/nueva')} /></View>
+      </Row>
       <Row gap={8}>
         <View style={{ flex: 1 }}><Button kind="secondary" title="Alimentos" onPress={() => router.push('/alimentos')} /></View>
         <View style={{ flex: 1 }}><Button kind="secondary" title="Tratamiento" onPress={() => router.push('/perfil')} /></View>
@@ -116,5 +126,6 @@ function describe(
   if (h.kind === 'meal') {
     return `🍽 ${SEGMENT_LABELS[h.detail as SegmentLabel] ?? 'Comida'} · ${formatCarbs(h.value, carbUnit, gpp)}`;
   }
-  return `💉 ${formatNumber(h.value, 1)} U ${h.detail === 'basal' ? 'basal' : 'rápida'}`;
+  const [kind, site] = (h.detail ?? '').split('|');
+  return `💉 ${formatNumber(h.value, 1)} U ${kind === 'basal' ? 'basal' : 'rápida'}${site ? ` · ${siteLabel(site)}` : ''}`;
 }

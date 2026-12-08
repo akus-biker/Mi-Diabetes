@@ -1,4 +1,4 @@
-import type { GlucoseContext, SegmentLabel } from '../domain';
+import { getSite, type GlucoseContext, type InsulinKind, type SegmentLabel, type ZoneArea, type ZonePart, type ZoneSide } from '../domain';
 
 export const SEGMENT_LABELS: Record<SegmentLabel, string> = {
   desayuno: 'Desayuno',
@@ -42,3 +42,22 @@ export function formatTime(ts: number): string {
   const d = new Date(ts);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
+
+export const AREA_LABELS: Record<ZoneArea, string> = {
+  abdomen: 'Abdomen',
+  muslo: 'Muslos',
+  brazo: 'Brazos',
+  gluteo: 'Glúteos',
+};
+
+export const SIDE_LABELS: Record<ZoneSide, string> = { izq: 'Izquierda', der: 'Derecha' };
+export const PART_LABELS: Record<ZonePart, string> = { sup: 'arriba', inf: 'abajo' };
+
+/** "Abdomen, izquierda arriba" */
+export function siteLabel(code: string | null | undefined): string {
+  const s = getSite(code);
+  if (!s) return '';
+  return `${AREA_LABELS[s.area]}, ${SIDE_LABELS[s.side].toLowerCase()} ${PART_LABELS[s.part]}`;
+}
+
+export const KIND_LABELS: Record<InsulinKind, string> = { rapid: 'Rápida', basal: 'Basal' };

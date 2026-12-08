@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, View } from 'react-native';
 import {
   calculateBolus, formatCarbs, formatGlucose, formatHHMM, formatIsf, formatNumber, glucoseUnitLabel,
@@ -10,7 +10,10 @@ import { registerMealWithBolus } from '../../src/data/repositories/meals';
 import { useApp } from '../../src/features/app/AppContext';
 import { useIob } from '../../src/features/app/useIob';
 import { mealFlow, useMealFlow } from '../../src/features/bolus/mealFlow';
-import { SEGMENT_LABELS } from '../../src/i18n/es';
+import { SitePicker } from '../../src/features/insulin/SitePicker';
+import { useSites } from '../../src/features/insulin/useSites';
+import { SEGMENT_LABELS, siteLabel } from '../../src/i18n/es';
+import { afterDoseSaved, afterGlucoseSaved } from '../../src/services/notifications/notifications';
 import { Banner, Button, Card, Field, Row, Screen, T } from '../../src/ui/components';
 import { confirmAsync, showError } from '../../src/ui/confirm';
 import { usePalette } from '../../src/ui/theme';
@@ -25,6 +28,12 @@ export default function Bolo() {
   const iob = useIob();
   const [edited, setEdited] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const sites = useSites('rapid');
+  const [site, setSite] = useState<string | null>(null);
+  const [sitePicked, setSitePicked] = useState(false);
+  useEffect(() => {
+    if (!sitePicked) setSite(sites.suggested);
+  }, [sites.suggested, sitePicked]);
 
   const carbs = sumMealCarbs(flow.items, settings.useNetCarbs);
   const glucoseMgdl = flow.glucose && flow.glucose.kind !== 'none' ? flow.glucose.valueMgdl : null;
@@ -85,15 +94,16 @@ export default function Bolo() {
     const differs = finalUnits !== suggested;
     const ok = await confirmAsync(
       'Confirmar',
-      `¿Registrar ${formatNumber(finalUnits, 2)} U de insulina rápida${differs ? ` (la sugerencia era ${formatNumber(suggested, 2)} U)` : ''} y la comida de ${formatCarbs(carbs, settings.carbUnit, settings.gramsPerPortion)}?`,
+      `¿Registrar ${formatNumber(finalUnits, 2)} U de insulina rápida${differs ? ` (la sugerencia era ${formatNumber(suggested, 2)} U)` : ''} ${finalUnits > 0 && site ? ` en ${siteLabel(site).toLowerCase()}` : ''} y la comida de ${formatCarbs(carbs, settings.carbUnit, settings.gramsPerPortion)}?`,
       'Sí, registrar',
     );
     if (!ok) return;
     setSaving(true);
     try {
       const g = flow.glucose;
-      await registerMealWithBolus(db, {
-        ts: Date.now(),
+      const ts = Date.now();
+      const ids = await registerMealWithBolus(db, {
+        ts,
         mealType: flow.mealType ?? 'colacion',
         items: flow.items,
         totalCarbsG: carbs,
@@ -115,7 +125,12 @@ export default function Bolo() {
         unitsApplied: finalUnits,
         maxBolusU: profile.maxBolusU,
         rapidInsulinName: profile.rapidInsulinName,
+        siteZone: finalUnits > 0 ? site : null,
       });
+      if (ids.glucoseId && g && g.kind === 'new') {
+        await afterGlucoseSaved(db, { id: ids.glucoseId, ts, valueMgdl: g.valueMgdl }, settings.hypoThreshold);
+      }
+      if (ids.doseId) await afterDoseSaved(db, { id: ids.doseId, ts, kind: 'rapid' });
       bumpData();
       mealFlow.reset();
       router.dismissTo('/');
@@ -177,6 +192,18 @@ export default function Bolo() {
             keyboardType="decimal-pad"
           />
           {finalTooHigh ? <Banner kind="danger">{`Supera tu dosis máxima de ${formatNumber(profile.maxBolusU)} U.`}</Banner> : null}
+          {finalUnits !== null && finalUnits > 0 ? (
+            <SitePicker
+              areas={sites.areas}
+              history={sites.history}
+              value={site}
+              suggested={sites.suggested}
+              onChange={(c) => {
+                setSite(c);
+                setSitePicked(true);
+              }}
+            />
+          ) : null}
           <Button big title="Confirmar y registrar" onPress={confirm} disabled={saving || finalTooHigh} />
         </>
       ) : (
