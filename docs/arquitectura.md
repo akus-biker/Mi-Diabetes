@@ -469,8 +469,5 @@ Decidido por Leonel (8/12/2026):
 3. Con glucemia < 70: **no se sugiere bolo** hasta una nueva medición.
 4. Porción de carbos: **15 g** (configurable).
 5. Franjas: desayuno, almuerzo, merienda, cena, **noche** y **colación**.
-
-Pendiente:
-
-6. **Uso personal o publicarla** en Play Store: cambia temas legales y de privacidad.
-7. **Cuenta de Expo** (gratis) para generar el APK.
+6. **Uso personal** (no se publica en Play Store por ahora).
+7. Se usa una **cuenta de Expo** (gratis) para generar el APK.
