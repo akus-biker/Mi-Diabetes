@@ -1,12 +1,13 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import {
   carbsForGrams, countedCarbs, formatCarbs, formatNumber, isHighSugar, minuteOfDay, parseDecimal,
   portionsToGrams, selectSegment, suggestMealType, sumMealCarbs, validateMealCarbs,
 } from '../../src/domain';
-import { filterFoods, listFoods, type Food } from '../../src/data/repositories/foods';
+import { filterFoods, getFood, listFoods, type Food } from '../../src/data/repositories/foods';
+import { pickedFood } from '../../src/features/foods/foodDraft';
 import { listRepeatableMeals, type RepeatableMeal } from '../../src/data/repositories/meals';
 import { useApp } from '../../src/features/app/AppContext';
 import { mealFlow, useMealFlow } from '../../src/features/bolus/mealFlow';
@@ -29,9 +30,17 @@ export default function Carbos() {
   const [manual, setManual] = useState('');
 
   useEffect(() => {
-    listFoods(db).then(setFoods);
     listRepeatableMeals(db).then(setRepeatable);
   }, [db]);
+
+  // Al volver del escáner o de "producto nuevo": recarga la lista y elige el producto.
+  useFocusEffect(
+    useCallback(() => {
+      listFoods(db).then(setFoods);
+      const id = pickedFood.take();
+      if (id) getFood(db, id).then((f) => f && choose(f));
+    }, [db]),
+  );
 
   useEffect(() => {
     if (flow.mealType || !profile) return;
@@ -180,7 +189,17 @@ export default function Carbos() {
         </Card>
       ) : (
         <>
-          <Field value={query} onChangeText={setQuery} placeholder="Buscar alimento (ej. pan, banana)" />
+          <Row>
+            <View style={{ flex: 1 }}>
+              <Field value={query} onChangeText={setQuery} placeholder="Buscar alimento (ej. pan, banana)" />
+            </View>
+            <Button
+              kind="secondary"
+              title="▮▯▮ Escanear"
+              accessibilityHint="Escanear el código de barras del paquete"
+              onPress={() => router.push({ pathname: '/alimentos/escanear', params: { para: 'comida' } })}
+            />
+          </Row>
           {results.map((f) => (
             <Pressable key={f.id} accessibilityRole="button" onPress={() => choose(f)}>
               <Card style={{ paddingVertical: 10 }}>
