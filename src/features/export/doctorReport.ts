@@ -156,8 +156,8 @@ export function buildDoctorReportHtml(input: DoctorReportInput): string {
 <style>
   @page { margin: 14mm 12mm; }
   body { font-family: -apple-system, Roboto, Helvetica, Arial, sans-serif; color: #111418; font-size: 11px; }
-  h1 { font-size: 20px; margin: 0 0 2px; }
-  h2 { font-size: 14px; margin: 16px 0 6px; border-bottom: 1px solid #D5DAE0; padding-bottom: 3px; }
+  h1 { font-size: 20px; margin: 0 0 2px; color: #0B6E8A; }
+  h2 { font-size: 14px; margin: 16px 0 6px; color: #0B6E8A; border-bottom: 2px solid #0B6E8A; padding-bottom: 3px; }
   .meta { color: ${COLORS.muted}; margin: 0 0 8px; }
   .grid { display: flex; gap: 8px; }
   .box { flex: 1; border: 1px solid #D5DAE0; border-radius: 8px; padding: 8px; }
@@ -169,7 +169,7 @@ export function buildDoctorReportHtml(input: DoctorReportInput): string {
   .legend { color: #333; margin: 4px 0; }
   table { width: 100%; border-collapse: collapse; }
   th, td { text-align: left; padding: 3px 5px; border-bottom: 1px solid #EEF1F4; vertical-align: top; }
-  th { background: #F4F6F8; font-size: 10px; }
+  th { background: #E1F0F4; font-size: 10px; }
   table.small { width: auto; min-width: 60%; }
   .num { text-align: right; white-space: nowrap; }
   .nowrap { white-space: nowrap; }

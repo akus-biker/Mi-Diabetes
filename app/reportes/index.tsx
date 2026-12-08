@@ -178,7 +178,7 @@ export default function Reportes() {
         </Card>
       ) : null}
 
-      <Button title="📄 PDF para el médico" onPress={() => router.push('/reportes/pdf')} />
+      <Button icon="file-pdf-box" title="PDF para el médico" onPress={() => router.push('/reportes/pdf')} />
     </Screen>
   );
 }

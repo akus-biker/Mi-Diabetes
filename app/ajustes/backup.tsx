@@ -9,7 +9,7 @@ import {
 } from '../../src/services/backup/backupFile';
 import { syncScheduledReminders } from '../../src/services/notifications/notifications';
 import { readPickedFile, shareTextFile } from '../../src/services/share/shareFile';
-import { Banner, Button, Card, Field, Screen, T } from '../../src/ui/components';
+import { Banner, Button, Card, CardTitle, Field, Screen, T } from '../../src/ui/components';
 import { confirmAsync, showError } from '../../src/ui/confirm';
 
 /** Deja que se dibuje la ruedita antes de una cuenta pesada (la contraseña tarda 1–2 s). */
@@ -110,7 +110,7 @@ export default function Backup() {
       </Banner>
 
       <Card>
-        <T bold size={18}>💾 Hacer un backup</T>
+        <CardTitle icon="cloud-upload-outline">Hacer un backup</CardTitle>
         <T muted size={14}>
           Te recomendamos ponerle contraseña: el archivo queda cifrado y nadie más puede leerlo.
           Anotala en un lugar seguro: si te la olvidás, el backup no se puede abrir.

@@ -147,7 +147,7 @@ export default function NuevoAlimento() {
           <Row gap={12}><ActivityIndicator /><T>Leyendo la etiqueta…</T></Row>
         ) : (
           <Row>
-            <View style={{ flex: 1 }}><Button title="📷 Sacar foto" onPress={() => readLabel('camera')} /></View>
+            <View style={{ flex: 1 }}><Button icon="camera-outline" title="Sacar foto" onPress={() => readLabel('camera')} /></View>
             <View style={{ flex: 1 }}><Button kind="secondary" title="De la galería" onPress={() => readLabel('gallery')} /></View>
           </Row>
         )}
