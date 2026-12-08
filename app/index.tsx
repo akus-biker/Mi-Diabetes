@@ -71,10 +71,10 @@ export default function Home() {
           <T size={14} color={p.headerMuted}>Última glucemia</T>
           {last ? (
             <>
-              <Row gap={6}>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
                 <T size={52} bold color={onHeader.color}>{formatGlucose(last.valueMgdl, unit)}</T>
-                <T color={p.headerMuted}>{glucoseUnitLabel(unit)}</T>
-              </Row>
+                <View style={{ marginBottom: 10 }}><T color={p.headerMuted}>{glucoseUnitLabel(unit)}</T></View>
+              </View>
               <View style={{ alignSelf: 'flex-start', backgroundColor: color, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 3 }}>
                 <T size={13} bold color={p.card}>
                   {glucoseStatusLabel(last.valueMgdl, settings.hypoThreshold, settings.hyperThreshold, profile.rangeLowMgdl, profile.rangeHighMgdl)}
