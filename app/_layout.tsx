@@ -11,6 +11,9 @@ import { useIsDark, usePalette } from '../src/ui/theme';
 
 export { ErrorBoundary } from 'expo-router';
 
+// Si la app se abre desde el widget directo en "Nueva glucemia", al volver se llega al inicio.
+export const unstable_settings = { initialRouteName: 'index' };
+
 function Loading() {
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
