@@ -2,6 +2,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { getActiveProfile, type StoredProfile } from '../../data/repositories/profile';
 import { getSettings, type AppSettings } from '../../data/repositories/settings';
+import { updateGlucoseWidget } from '../widget/updateWidget';
 
 interface AppState {
   settings: AppSettings;
@@ -31,6 +32,11 @@ export function AppProvider({ children, fallback }: { children: ReactNode; fallb
   }, [reload]);
 
   const bumpData = useCallback(() => setDataVersion((v) => v + 1), []);
+
+  // Widget de la pantalla de inicio: se redibuja al abrir la app y cada vez que cambian datos o ajustes.
+  useEffect(() => {
+    if (settings) updateGlucoseWidget(db).catch(() => {});
+  }, [db, dataVersion, settings, profile]);
 
   if (!settings) return <>{fallback}</>;
   return (

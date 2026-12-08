@@ -7,7 +7,7 @@ import { useApp } from '../../src/features/app/AppContext';
 import {
   backupFileName, MIN_PASSWORD_LENGTH, needsPassword, parseBackup, serializeBackup, WrongPasswordError,
 } from '../../src/services/backup/backupFile';
-import { syncBasalReminders } from '../../src/services/notifications/notifications';
+import { syncScheduledReminders } from '../../src/services/notifications/notifications';
 import { readPickedFile, shareTextFile } from '../../src/services/share/shareFile';
 import { Banner, Button, Card, Field, Screen, T } from '../../src/ui/components';
 import { confirmAsync, showError } from '../../src/ui/confirm';
@@ -89,7 +89,7 @@ export default function Backup() {
       const summary = await importBackup(db, payload);
       await reload();
       bumpData();
-      syncBasalReminders(db);
+      syncScheduledReminders(db);
       setPending(null);
       Alert.alert('Listo', summary.totalChanged > 0
         ? `Se restauraron ${summary.totalChanged} datos.`

@@ -45,6 +45,24 @@
           "icon": "./assets/android-icon-monochrome.png",
           "color": "#1565C0"
         }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "Glucemia",
+              "label": "Mi Diabetes · Glucemia",
+              "description": "Tu última glucemia y un botón para cargar una nueva",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
       ]
     ]
   }

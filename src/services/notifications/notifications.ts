@@ -2,11 +2,16 @@ import * as Notifications from 'expo-notifications';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
 import {
-  planAfterGlucose, planAfterRapidDose, planBasalReminders,
-  type FollowUpPlan, type PendingNotification, type PlannedKind, type PlannedNotification,
+  planAfterGlucose, planAfterRapidDose, planBasalReminders, planNoGlucoseAlert, planPreMealReminders, selectSegment,
+  type FollowUpPlan, type PendingNotification, type PlannedKind, type PlannedNotification, type SegmentLabel,
 } from '../../domain';
+import { getLatestGlucose } from '../../data/repositories/glucose';
 import { listBasalTimesSince } from '../../data/repositories/insulin';
-import { getFollowUpSettings, listBasalReminders } from '../../data/repositories/reminders';
+import { listMealTimesSince } from '../../data/repositories/meals';
+import { getActiveProfile } from '../../data/repositories/profile';
+import {
+  getFollowUpSettings, getNoGlucoseSettings, listBasalReminders, listPreMealReminders,
+} from '../../data/repositories/reminders';
 
 /**
  * Notificaciones locales (sin internet ni servidor).
@@ -16,7 +21,7 @@ import { getFollowUpSettings, listBasalReminders } from '../../data/repositories
  */
 
 export const CHANNEL_ID = 'recordatorios';
-const KINDS: PlannedKind[] = ['basal', 'post_bolus', 'hypo_recheck'];
+const KINDS: PlannedKind[] = ['basal', 'post_bolus', 'hypo_recheck', 'pre_meal', 'no_glucose'];
 
 let configured = false;
 
@@ -35,7 +40,7 @@ export async function configureNotifications() {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
       name: 'Recordatorios',
-      description: 'Basal, control después del bolo y control después de una hipo',
+      description: 'Basal, antes de comer, controles de glucemia y aviso de horas sin medir',
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 300, 200, 300],
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
@@ -119,31 +124,59 @@ async function safely(what: string, fn: () => Promise<void>) {
   }
 }
 
+const MEAL_NAMES: Partial<Record<SegmentLabel, string>> = {
+  desayuno: 'el desayuno', almuerzo: 'el almuerzo', merienda: 'la merienda', cena: 'la cena',
+};
+
 /**
- * Re-agenda todos los avisos de basal de las próximas 2 semanas.
- * Se llama al abrir la app, al cambiar los recordatorios y al registrar una basal.
+ * Re-agenda los avisos que dependen del calendario: basal y "antes de comer" (2 semanas)
+ * y el de "hace X horas que no medís". Se llama al abrir la app, al cambiar los
+ * recordatorios y cada vez que se guarda, corrige o borra un registro.
  */
-export function syncBasalReminders(db: SQLiteDatabase, nowMs = Date.now()) {
-  return safely('basal', async () => {
-    const [reminders, taken, pending] = await Promise.all([
+export function syncScheduledReminders(db: SQLiteDatabase, nowMs = Date.now()) {
+  return safely('recordatorios', async () => {
+    const since = nowMs - 24 * 3600_000;
+    const [basal, preMeal, noGlucose, basalTaken, meals, last, profile, pending] = await Promise.all([
       listBasalReminders(db),
-      listBasalTimesSince(db, nowMs - 24 * 3600_000),
+      listPreMealReminders(db),
+      getNoGlucoseSettings(db),
+      listBasalTimesSince(db, since),
+      listMealTimesSince(db, since),
+      getLatestGlucose(db),
+      getActiveProfile(db),
       listPending(),
     ]);
-    for (const p of pending.filter((x) => x.kind === 'basal')) {
+    for (const p of pending.filter((x) => x.kind === 'basal' || x.kind === 'pre_meal' || x.kind === 'no_glucose')) {
       await Notifications.cancelScheduledNotificationAsync(p.id);
     }
-    if (reminders.some((r) => r.enabled) && (await getPermission()) !== 'granted') return;
-    for (const n of planBasalReminders(reminders, taken, nowMs)) await schedule(n);
+    if ((await getPermission()) !== 'granted') return;
+    const mealName = (minute: number) => {
+      if (!profile) return null;
+      try {
+        return MEAL_NAMES[selectSegment(profile.segments, minute).label] ?? null;
+      } catch {
+        return null;
+      }
+    };
+    const plan = [
+      ...planBasalReminders(basal, basalTaken, nowMs),
+      ...planPreMealReminders(preMeal, meals, nowMs, mealName),
+    ];
+    const ng = planNoGlucoseAlert(last?.ts ?? null, noGlucose, nowMs);
+    if (ng) plan.push(ng);
+    for (const n of plan) await schedule(n);
   });
 }
+
+/** Nombre viejo, se mantiene por compatibilidad. */
+export const syncBasalReminders = syncScheduledReminders;
 
 /** Después de registrar insulina (de la calculadora o a mano). */
 export function afterDoseSaved(
   db: SQLiteDatabase,
   dose: { id: string; ts: number; kind: 'rapid' | 'basal' },
 ) {
-  if (dose.kind === 'basal') return syncBasalReminders(db);
+  if (dose.kind === 'basal') return syncScheduledReminders(db);
   return safely('post-bolo', async () => {
     const [settings, pending] = await Promise.all([getFollowUpSettings(db), listPending()]);
     await apply(planAfterRapidDose(dose, settings, pending, Date.now()));
@@ -159,6 +192,28 @@ export function afterGlucoseSaved(
   return safely('glucemia', async () => {
     const [settings, pending] = await Promise.all([getFollowUpSettings(db), listPending()]);
     await apply(planAfterGlucose(reading, hypoThresholdMgdl, settings, pending, Date.now()));
+    await syncScheduledReminders(db);
+  });
+}
+
+/** Después de registrar una comida: si ya comiste, no hace falta el aviso "antes de comer". */
+export function afterMealSaved(db: SQLiteDatabase) {
+  return syncScheduledReminders(db);
+}
+
+/**
+ * Después de corregir o borrar un registro. Si se borró una dosis rápida,
+ * también se cancela su control post-bolo.
+ */
+export function afterRecordChanged(db: SQLiteDatabase, change: { kind: 'glucose' | 'meal' | 'dose'; id: string; deleted: boolean }) {
+  return safely('corrección', async () => {
+    if (change.kind === 'dose' && change.deleted) {
+      await Notifications.cancelScheduledNotificationAsync(`post_bolus:${change.id}`);
+    }
+    if (change.kind === 'glucose' && change.deleted) {
+      await Notifications.cancelScheduledNotificationAsync(`hypo_recheck:${change.id}`);
+    }
+    await syncScheduledReminders(db);
   });
 }
 

@@ -11,6 +11,9 @@ import { useIsDark, usePalette } from '../src/ui/theme';
 
 export { ErrorBoundary } from 'expo-router';
 
+// Si la app se abre desde el widget directo en "Nueva glucemia", al volver se llega al inicio.
+export const unstable_settings = { initialRouteName: 'index' };
+
 function Loading() {
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
@@ -46,6 +49,8 @@ function Navigator() {
         <Stack.Screen name="reportes/index" options={{ title: 'Reportes' }} />
         <Stack.Screen name="reportes/pdf" options={{ title: 'PDF para el médico' }} />
         <Stack.Screen name="ajustes/backup" options={{ title: 'Backup' }} />
+        <Stack.Screen name="historial/index" options={{ title: 'Historial' }} />
+        <Stack.Screen name="registro/editar" options={{ title: 'Corregir registro' }} />
       </Stack>
     </ThemeProvider>
   );
