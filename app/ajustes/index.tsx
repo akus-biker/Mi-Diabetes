@@ -76,8 +76,8 @@ export default function Ajustes() {
       <Card>
         <T bold size={18}>Alertas</T>
         <Row>
-          <Field label="Hipo por debajo de" value={hypo} onChangeText={setHypo} keyboardType="decimal-pad" />
-          <Field label="Hiper por encima de" value={hyper} onChangeText={setHyper} keyboardType="decimal-pad" />
+          <View style={{ flex: 1 }}><Field label="Hipo por debajo de" value={hypo} onChangeText={setHypo} keyboardType="decimal-pad" /></View>
+          <View style={{ flex: 1 }}><Field label="Hiper por encima de" value={hyper} onChangeText={setHyper} keyboardType="decimal-pad" /></View>
         </Row>
         <Field label="Qué hacer ante una hipo" value={msg} onChangeText={setMsg} multiline style={{ minHeight: 100, textAlignVertical: 'top' }} />
       </Card>
