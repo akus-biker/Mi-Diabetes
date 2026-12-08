@@ -1,0 +1,58 @@
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { SQLiteProvider } from 'expo-sqlite';
+import { StatusBar } from 'expo-status-bar';
+import { Suspense } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { DATABASE_NAME, initDatabase } from '../src/data/db/init';
+import { AppProvider } from '../src/features/app/AppContext';
+import { useIsDark, usePalette } from '../src/ui/theme';
+
+export { ErrorBoundary } from 'expo-router';
+
+function Loading() {
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <ActivityIndicator size="large" />
+    </View>
+  );
+}
+
+function Navigator() {
+  const isDark = useIsDark();
+  const p = usePalette();
+  const base = isDark ? DarkTheme : DefaultTheme;
+  return (
+    <ThemeProvider
+      value={{ ...base, colors: { ...base.colors, background: p.bg, card: p.card, text: p.text, primary: p.primary, border: p.border } }}
+    >
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerTitleStyle: { fontSize: 20 }, animation: 'none' }}>
+        <Stack.Screen name="index" options={{ title: 'Mi Diabetes' }} />
+        <Stack.Screen name="bienvenida" options={{ title: 'Antes de empezar', headerBackVisible: false }} />
+        <Stack.Screen name="glucemia/nueva" options={{ title: 'Nueva glucemia' }} />
+        <Stack.Screen name="voy-a-comer/carbos" options={{ title: '1 · ¿Qué vas a comer?' }} />
+        <Stack.Screen name="voy-a-comer/glucemia" options={{ title: '2 · Tu glucemia' }} />
+        <Stack.Screen name="voy-a-comer/bolo" options={{ title: '3 · Bolo sugerido' }} />
+        <Stack.Screen name="alimentos/index" options={{ title: 'Alimentos' }} />
+        <Stack.Screen name="alimentos/nuevo" options={{ title: 'Nuevo producto' }} />
+        <Stack.Screen name="perfil/index" options={{ title: 'Mi tratamiento' }} />
+        <Stack.Screen name="ajustes/index" options={{ title: 'Ajustes' }} />
+      </Stack>
+    </ThemeProvider>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <Suspense fallback={<Loading />}>
+        <SQLiteProvider databaseName={DATABASE_NAME} onInit={initDatabase} useSuspense>
+          <AppProvider fallback={<Loading />}>
+            <Navigator />
+          </AppProvider>
+        </SQLiteProvider>
+      </Suspense>
+    </SafeAreaProvider>
+  );
+}
