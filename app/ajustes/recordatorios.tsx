@@ -3,20 +3,22 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { Alert, Linking, View } from 'react-native';
 import {
-  ALL_DAYS, DAY_NAMES, dayInMask, describeDays, formatHHMM, parseTimeOfDay,
-  type BasalReminder, type FollowUpSettings,
+  ALL_DAYS, DAY_NAMES, NO_GLUCOSE_HOURS, dayInMask, describeDays, formatHHMM, parseTimeOfDay,
+  type BasalReminder, type FollowUpSettings, type NoGlucoseSettings, type PreMealReminder,
 } from '../../src/domain';
 import {
-  deleteBasalReminder, getFollowUpSettings, listBasalReminders, saveBasalReminder, saveFollowUpSettings,
+  deleteBasalReminder, deletePreMealReminder, getFollowUpSettings, getNoGlucoseSettings, listBasalReminders,
+  listPreMealReminders, saveBasalReminder, saveFollowUpSettings, saveNoGlucoseSettings, savePreMealReminder,
 } from '../../src/data/repositories/reminders';
 import {
   getExactAlarmGranted, getPermission, openExactAlarmSettings, requestPermission, sendTestNotification,
-  syncBasalReminders, type PermissionState,
+  syncScheduledReminders, type PermissionState,
 } from '../../src/services/notifications/notifications';
 import { Banner, Button, Card, Chip, Field, Row, Screen, T } from '../../src/ui/components';
 import { confirmAsync, showError } from '../../src/ui/confirm';
 
 interface Draft {
+  type: 'basal' | 'pre_meal';
   id?: string;
   time: string;
   daysMask: number;
@@ -35,15 +37,22 @@ export default function Recordatorios() {
   const [perm, setPerm] = useState<PermissionState | null>(null);
   const [exact, setExact] = useState(true);
   const [basal, setBasal] = useState<BasalReminder[]>([]);
+  const [preMeal, setPreMeal] = useState<PreMealReminder[]>([]);
   const [follow, setFollow] = useState<FollowUpSettings | null>(null);
+  const [noGlucose, setNoGlucose] = useState<NoGlucoseSettings | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
 
   const load = useCallback(async () => {
-    const [p, e, b, f] = await Promise.all([getPermission(), getExactAlarmGranted(), listBasalReminders(db), getFollowUpSettings(db)]);
+    const [p, e, b, pm, f, ng] = await Promise.all([
+      getPermission(), getExactAlarmGranted(), listBasalReminders(db), listPreMealReminders(db),
+      getFollowUpSettings(db), getNoGlucoseSettings(db),
+    ]);
     setPerm(p);
     setExact(e);
     setBasal(b);
+    setPreMeal(pm);
     setFollow(f);
+    setNoGlucose(ng);
   }, [db]);
 
   useFocusEffect(useCallback(() => {
@@ -58,13 +67,17 @@ export default function Recordatorios() {
       return;
     }
     try {
-      await saveBasalReminder(db, {
-        id: draft.id, enabled: draft.enabled, timeOfDayMin: minute, daysMask: draft.daysMask, nagAfterMin: draft.nagAfterMin,
-      });
+      if (draft.type === 'basal') {
+        await saveBasalReminder(db, {
+          id: draft.id, enabled: draft.enabled, timeOfDayMin: minute, daysMask: draft.daysMask, nagAfterMin: draft.nagAfterMin,
+        });
+      } else {
+        await savePreMealReminder(db, { id: draft.id, enabled: draft.enabled, timeOfDayMin: minute, daysMask: draft.daysMask });
+      }
       if ((await requestPermission()) !== 'granted') {
         Alert.alert('Permiso', 'Sin permiso de notificaciones el recordatorio no va a sonar. Activalo en los ajustes de Android.');
       }
-      await syncBasalReminders(db);
+      await syncScheduledReminders(db);
       setDraft(null);
       await load();
     } catch (e) {
@@ -72,12 +85,25 @@ export default function Recordatorios() {
     }
   }
 
-  async function remove(id: string) {
-    if (!(await confirmAsync('Borrar', '¿Borrar este recordatorio de basal?', 'Sí, borrar'))) return;
-    await deleteBasalReminder(db, id);
-    await syncBasalReminders(db);
+  async function remove(d: Draft) {
+    if (!d.id) return;
+    const what = d.type === 'basal' ? 'de basal' : 'de antes de comer';
+    if (!(await confirmAsync('Borrar', `¿Borrar este recordatorio ${what}?`, 'Sí, borrar'))) return;
+    if (d.type === 'basal') await deleteBasalReminder(db, d.id);
+    else await deletePreMealReminder(db, d.id);
+    await syncScheduledReminders(db);
     setDraft(null);
     await load();
+  }
+
+  async function updateNoGlucose(next: NoGlucoseSettings) {
+    try {
+      await saveNoGlucoseSettings(db, next);
+      setNoGlucose(next);
+      await syncScheduledReminders(db);
+    } catch (e) {
+      showError(e);
+    }
   }
 
   async function updateFollow(patch: Partial<FollowUpSettings>) {
@@ -90,6 +116,41 @@ export default function Recordatorios() {
       showError(e);
     }
   }
+
+  const editor = draft ? (
+    <View style={{ gap: 10 }}>
+      <Field label="Hora" value={draft.time} onChangeText={(t) => setDraft({ ...draft, time: t })} placeholder="21:00" keyboardType="numbers-and-punctuation" />
+      <T muted size={14}>Días</T>
+      <Row wrap>
+        {DAY_NAMES.map((d, i) => (
+          <Chip
+            key={d}
+            label={d}
+            selected={dayInMask(draft.daysMask, i)}
+            onPress={() => setDraft({ ...draft, daysMask: draft.daysMask ^ (1 << i) })}
+          />
+        ))}
+        <Chip label="Todos" selected={draft.daysMask === ALL_DAYS} onPress={() => setDraft({ ...draft, daysMask: ALL_DAYS })} />
+      </Row>
+      {draft.type === 'basal' ? (
+        <>
+          <T muted size={14}>Si no la registrás, volver a avisar</T>
+          <Row wrap>
+            {NAG_OPTIONS.map((o) => (
+              <Chip key={o.label} label={o.label} selected={draft.nagAfterMin === o.value} onPress={() => setDraft({ ...draft, nagAfterMin: o.value })} />
+            ))}
+          </Row>
+        </>
+      ) : null}
+      <Row wrap>
+        <Chip label="Encendido" selected={draft.enabled} onPress={() => setDraft({ ...draft, enabled: true })} />
+        <Chip label="Apagado" selected={!draft.enabled} onPress={() => setDraft({ ...draft, enabled: false })} />
+      </Row>
+      <Button title="Guardar recordatorio" onPress={saveDraft} />
+      {draft.id ? <Button kind="danger" title="Borrar" onPress={() => remove(draft)} /> : null}
+      <Button kind="secondary" title="Cancelar" onPress={() => setDraft(null)} />
+    </View>
+  ) : null;
 
   return (
     <Screen>
@@ -113,7 +174,7 @@ export default function Recordatorios() {
       <Card>
         <T bold size={18}>💉 Insulina basal</T>
         <T muted size={14}>Te avisa a la hora de la basal. Si ya la registraste ese día, no te avisa.</T>
-        {basal.length === 0 && !draft ? <T muted>No tenés recordatorios de basal.</T> : null}
+        {basal.length === 0 && draft?.type !== 'basal' ? <T muted>No tenés recordatorios de basal.</T> : null}
         {basal.map((r) => (draft?.id === r.id ? null : (
           <Row key={r.id} gap={8}>
             <View style={{ flex: 1 }}>
@@ -125,47 +186,62 @@ export default function Recordatorios() {
             <Button
               kind="secondary"
               title="Editar"
-              onPress={() => setDraft({ id: r.id, time: formatHHMM(r.timeOfDayMin), daysMask: r.daysMask, nagAfterMin: r.nagAfterMin, enabled: r.enabled })}
+              onPress={() => setDraft({ type: 'basal', id: r.id, time: formatHHMM(r.timeOfDayMin), daysMask: r.daysMask, nagAfterMin: r.nagAfterMin, enabled: r.enabled })}
             />
           </Row>
         )))}
-        {draft ? (
-          <View style={{ gap: 10 }}>
-            <Field label="Hora" value={draft.time} onChangeText={(t) => setDraft({ ...draft, time: t })} placeholder="21:00" keyboardType="numbers-and-punctuation" />
-            <T muted size={14}>Días</T>
-            <Row wrap>
-              {DAY_NAMES.map((d, i) => (
-                <Chip
-                  key={d}
-                  label={d}
-                  selected={dayInMask(draft.daysMask, i)}
-                  onPress={() => setDraft({ ...draft, daysMask: draft.daysMask ^ (1 << i) })}
-                />
-              ))}
-              <Chip label="Todos" selected={draft.daysMask === ALL_DAYS} onPress={() => setDraft({ ...draft, daysMask: ALL_DAYS })} />
-            </Row>
-            <T muted size={14}>Si no la registrás, volver a avisar</T>
-            <Row wrap>
-              {NAG_OPTIONS.map((o) => (
-                <Chip key={o.label} label={o.label} selected={draft.nagAfterMin === o.value} onPress={() => setDraft({ ...draft, nagAfterMin: o.value })} />
-              ))}
-            </Row>
-            <Row wrap>
-              <Chip label="Encendido" selected={draft.enabled} onPress={() => setDraft({ ...draft, enabled: true })} />
-              <Chip label="Apagado" selected={!draft.enabled} onPress={() => setDraft({ ...draft, enabled: false })} />
-            </Row>
-            <Button title="Guardar recordatorio" onPress={saveDraft} />
-            {draft.id ? <Button kind="danger" title="Borrar" onPress={() => remove(draft.id!)} /> : null}
-            <Button kind="secondary" title="Cancelar" onPress={() => setDraft(null)} />
-          </View>
-        ) : (
+        {draft?.type === 'basal' ? editor : (
           <Button
             kind="secondary"
             title="+ Agregar recordatorio de basal"
-            onPress={() => setDraft({ time: '21:00', daysMask: ALL_DAYS, nagAfterMin: 30, enabled: true })}
+            onPress={() => setDraft({ type: 'basal', time: '21:00', daysMask: ALL_DAYS, nagAfterMin: 30, enabled: true })}
           />
         )}
       </Card>
+
+      <Card>
+        <T bold size={18}>🍽 Antes de comer</T>
+        <T muted size={14}>Te avisa a la hora de cada comida para que midas y calcules el bolo con "Voy a comer". Si ya registraste esa comida, no te avisa.</T>
+        {preMeal.length === 0 && draft?.type !== 'pre_meal' ? <T muted>No tenés recordatorios antes de comer.</T> : null}
+        {preMeal.map((r) => (draft?.id === r.id ? null : (
+          <Row key={r.id} gap={8}>
+            <View style={{ flex: 1 }}>
+              <T bold size={22}>{formatHHMM(r.timeOfDayMin)}{r.enabled ? '' : ' (apagado)'}</T>
+              <T muted size={14}>{describeDays(r.daysMask)}</T>
+            </View>
+            <Button
+              kind="secondary"
+              title="Editar"
+              onPress={() => setDraft({ type: 'pre_meal', id: r.id, time: formatHHMM(r.timeOfDayMin), daysMask: r.daysMask, nagAfterMin: null, enabled: r.enabled })}
+            />
+          </Row>
+        )))}
+        {draft?.type === 'pre_meal' ? editor : (
+          <Button
+            kind="secondary"
+            title="+ Agregar recordatorio antes de comer"
+            onPress={() => setDraft({ type: 'pre_meal', time: '13:00', daysMask: ALL_DAYS, nagAfterMin: null, enabled: true })}
+          />
+        )}
+      </Card>
+
+      {noGlucose ? (
+        <Card>
+          <T bold size={18}>⏰ Hace rato que no medís</T>
+          <T muted size={14}>Si pasan estas horas sin cargar una glucemia, te avisa. De noche (23 a 7 h) no suena: te avisa a las 7.</T>
+          <Row wrap>
+            <Chip label="Apagado" selected={!noGlucose.enabled} onPress={() => updateNoGlucose({ ...noGlucose, enabled: false })} />
+            {NO_GLUCOSE_HOURS.map((h) => (
+              <Chip
+                key={h}
+                label={`${h} h`}
+                selected={noGlucose.enabled && noGlucose.hours === h}
+                onPress={() => updateNoGlucose({ enabled: true, hours: h })}
+              />
+            ))}
+          </Row>
+        </Card>
+      ) : null}
 
       {follow ? (
         <>

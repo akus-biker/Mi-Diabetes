@@ -90,3 +90,43 @@ export async function listBasalTimesSince(db: SQLiteDatabase, sinceMs: number): 
   );
   return rows.map((r) => r.ts);
 }
+
+export async function getInsulinDose(db: SQLiteDatabase, id: string): Promise<(InsulinDose & { fromCalculator: boolean }) | null> {
+  const r = await db.getFirstAsync<Row & { bolus_calculation_id: string | null }>(
+    `SELECT id, ts, units, kind, purpose, insulin_name, site_zone, note, bolus_calculation_id
+     FROM insulin_doses WHERE id = ? AND deleted_at IS NULL`,
+    id,
+  );
+  return r ? { ...map(r), fromCalculator: !!r.bolus_calculation_id } : null;
+}
+
+export interface InsulinDoseEdit {
+  ts: number;
+  units: number;
+  /** Solo para rápida. */
+  purpose?: Exclude<DosePurpose, 'basal'>;
+  siteZone: string | null;
+  note: string | null;
+}
+
+/** Corrige una dosis ya registrada. El tipo (rápida/basal) no se cambia: para eso, borrala y cargala de nuevo. */
+export async function updateInsulinDose(db: SQLiteDatabase, id: string, e: InsulinDoseEdit) {
+  const v = validateDoseUnits(e.units);
+  if (v.level === 'reject') throw new ValidationError(v.message!);
+  const t = validateEventTime(e.ts, Date.now());
+  if (t.level === 'reject') throw new ValidationError(t.message!);
+  if (e.siteZone && !isValidSite(e.siteZone)) throw new ValidationError('Zona de aplicación inválida');
+  const r = await db.runAsync(
+    `UPDATE insulin_doses SET ts = ?, tz_offset_min = ?, units = ?,
+       purpose = CASE WHEN kind = 'basal' THEN 'basal' ELSE COALESCE(?, purpose) END,
+       site_zone = ?, note = ?, updated_at = ?
+     WHERE id = ? AND deleted_at IS NULL`,
+    e.ts, tzOffsetMin(e.ts), e.units, e.purpose ?? null, e.siteZone, e.note, Date.now(), id,
+  );
+  if (r.changes === 0) throw new ValidationError('Ese registro ya no existe');
+}
+
+/** Borra una dosis (deja de contar para la insulina activa y la rotación de zonas). */
+export async function deleteInsulinDose(db: SQLiteDatabase, id: string) {
+  await db.runAsync('UPDATE insulin_doses SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL', Date.now(), id);
+}

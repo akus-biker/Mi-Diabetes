@@ -43,6 +43,8 @@ function Navigator() {
         <Stack.Screen name="ajustes/recordatorios" options={{ title: 'Recordatorios' }} />
         <Stack.Screen name="ajustes/zonas" options={{ title: 'Zonas de aplicación' }} />
         <Stack.Screen name="insulina/nueva" options={{ title: 'Registrar insulina' }} />
+        <Stack.Screen name="historial/index" options={{ title: 'Historial' }} />
+        <Stack.Screen name="registro/editar" options={{ title: 'Corregir registro' }} />
       </Stack>
     </ThemeProvider>
   );
