@@ -1,8 +1,8 @@
 import { Pressable, Text, View } from 'react-native';
 import { INJECTION_SITES, lastUseBySite, recentlyUsed, type SiteUse, type ZoneArea } from '../../domain';
 import { AREA_LABELS, PART_LABELS, SIDE_LABELS, siteLabel, timeAgo } from '../../i18n/es';
-import { Banner, Card, T } from '../../ui/components';
-import { usePalette } from '../../ui/theme';
+import { Banner, Card, Icon, Row, T } from '../../ui/components';
+import { FONT, usePalette } from '../../ui/theme';
 
 /**
  * Mapa de zonas: cada zona del cuerpo con sus 4 subzonas (izquierda/derecha × arriba/abajo).
@@ -25,7 +25,12 @@ export function SitePicker({
   return (
     <View style={{ gap: 10 }}>
       <T bold size={18}>¿Dónde te la aplicás?</T>
-      {suggested ? <T muted size={14}>⭐ Sugerida: {siteLabel(suggested)} (la que usaste hace más tiempo)</T> : null}
+      {suggested ? (
+        <Row gap={6}>
+          <Icon name="star" size={18} color={p.ok} />
+          <View style={{ flex: 1 }}><T muted size={14}>Sugerida: {siteLabel(suggested)} (la que usaste hace más tiempo)</T></View>
+        </Row>
+      ) : null}
       {areas.map((area) => (
         <Card key={area} style={{ paddingVertical: 10 }}>
           <T bold>{AREA_LABELS[area]}</T>
@@ -44,16 +49,19 @@ export function SitePicker({
                     accessibilityLabel={`${siteLabel(site.code)}. ${ts ? `Última vez ${timeAgo(ts, now)}` : 'Nunca usada'}${isSuggested ? '. Sugerida' : ''}`}
                     onPress={() => onChange(selected ? null : site.code)}
                     style={{
-                      flex: 1, minHeight: 60, borderRadius: 10, borderWidth: isSuggested && !selected ? 2 : 1,
+                      flex: 1, minHeight: 60, borderRadius: 12, borderWidth: isSuggested && !selected ? 2 : 1,
                       borderColor: selected ? p.primary : isSuggested ? p.ok : p.border,
                       backgroundColor: selected ? p.primary : p.card,
                       padding: 8, justifyContent: 'center',
                     }}
                   >
-                    <Text style={{ color: selected ? p.primaryText : p.text, fontSize: 16, fontWeight: '700' }}>
-                      {isSuggested ? '⭐ ' : ''}{SIDE_LABELS[side]} {PART_LABELS[part]}
-                    </Text>
-                    <Text style={{ color: selected ? p.primaryText : p.muted, fontSize: 13 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                      {isSuggested ? <Icon name="star" size={16} color={selected ? p.primaryText : p.ok} /> : null}
+                      <Text style={{ color: selected ? p.primaryText : p.text, fontSize: 16, fontWeight: '700', fontFamily: FONT }}>
+                        {SIDE_LABELS[side]} {PART_LABELS[part]}
+                      </Text>
+                    </View>
+                    <Text style={{ color: selected ? p.primaryText : p.muted, fontSize: 13, fontFamily: FONT }}>
                       {ts ? timeAgo(ts, now) : 'nunca'}
                     </Text>
                   </Pressable>

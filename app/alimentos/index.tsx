@@ -28,7 +28,7 @@ export default function Alimentos() {
       <Button title="▮▯▮ Escanear código de barras" onPress={() => router.push('/alimentos/escanear')} />
       <Row>
         <View style={{ flex: 1 }}>
-          <Button kind="secondary" title="📷 Foto de etiqueta" onPress={() => router.push({ pathname: '/alimentos/nuevo', params: { foto: 'camara' } })} />
+          <Button kind="secondary" icon="camera-outline" title="Foto de etiqueta" onPress={() => router.push({ pathname: '/alimentos/nuevo', params: { foto: 'camara' } })} />
         </View>
         <View style={{ flex: 1 }}>
           <Button kind="secondary" title="+ A mano" onPress={() => router.push('/alimentos/nuevo')} />

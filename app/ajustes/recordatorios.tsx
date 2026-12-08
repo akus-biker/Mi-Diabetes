@@ -14,7 +14,8 @@ import {
   getExactAlarmGranted, getPermission, openExactAlarmSettings, requestPermission, sendTestNotification,
   syncScheduledReminders, type PermissionState,
 } from '../../src/services/notifications/notifications';
-import { Banner, Button, Card, Chip, Field, Row, Screen, T } from '../../src/ui/components';
+import { Banner, Button, Card, CardTitle, Chip, Field, Row, Screen, T } from '../../src/ui/components';
+import { usePalette } from '../../src/ui/theme';
 import { confirmAsync, showError } from '../../src/ui/confirm';
 
 interface Draft {
@@ -34,6 +35,7 @@ const NAG_OPTIONS: { label: string; value: number | null }[] = [
 
 export default function Recordatorios() {
   const db = useSQLiteContext();
+  const p = usePalette();
   const [perm, setPerm] = useState<PermissionState | null>(null);
   const [exact, setExact] = useState(true);
   const [basal, setBasal] = useState<BasalReminder[]>([]);
@@ -172,7 +174,7 @@ export default function Recordatorios() {
       ) : null}
 
       <Card>
-        <T bold size={18}>💉 Insulina basal</T>
+        <CardTitle icon="needle">Insulina basal</CardTitle>
         <T muted size={14}>Te avisa a la hora de la basal. Si ya la registraste ese día, no te avisa.</T>
         {basal.length === 0 && draft?.type !== 'basal' ? <T muted>No tenés recordatorios de basal.</T> : null}
         {basal.map((r) => (draft?.id === r.id ? null : (
@@ -200,7 +202,7 @@ export default function Recordatorios() {
       </Card>
 
       <Card>
-        <T bold size={18}>🍽 Antes de comer</T>
+        <CardTitle icon="silverware-fork-knife">Antes de comer</CardTitle>
         <T muted size={14}>Te avisa a la hora de cada comida para que midas y calcules el bolo con "Voy a comer". Si ya registraste esa comida, no te avisa.</T>
         {preMeal.length === 0 && draft?.type !== 'pre_meal' ? <T muted>No tenés recordatorios antes de comer.</T> : null}
         {preMeal.map((r) => (draft?.id === r.id ? null : (
@@ -246,7 +248,7 @@ export default function Recordatorios() {
       {follow ? (
         <>
           <Card>
-            <T bold size={18}>🩸 Control después del bolo</T>
+            <CardTitle icon="water-outline">Control después del bolo</CardTitle>
             <T muted size={14}>Después de registrar insulina rápida te avisa para medir la glucemia. Si medís antes, no te avisa.</T>
             <Row wrap>
               <Chip label="Apagado" selected={!follow.postBolusEnabled} onPress={() => updateFollow({ postBolusEnabled: false })} />
@@ -261,7 +263,7 @@ export default function Recordatorios() {
             </Row>
           </Card>
           <Card>
-            <T bold size={18}>⚠️ Control después de una hipo</T>
+            <CardTitle icon="alert-circle-outline" color={p.danger}>Control después de una hipo</CardTitle>
             <T muted size={14}>Si cargás una glucemia baja, te avisa para volver a medir. Este aviso suena a horario aunque el celular esté ahorrando batería.</T>
             <Row wrap>
               <Chip label="Apagado" selected={!follow.hypoEnabled} onPress={() => updateFollow({ hypoEnabled: false })} />

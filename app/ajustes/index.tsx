@@ -49,10 +49,10 @@ export default function Ajustes() {
   return (
     <Screen>
       <Row gap={8}>
-        <View style={{ flex: 1 }}><Button kind="secondary" title="🔔 Recordatorios" onPress={() => router.push('/ajustes/recordatorios')} /></View>
-        <View style={{ flex: 1 }}><Button kind="secondary" title="💉 Zonas" onPress={() => router.push('/ajustes/zonas')} /></View>
+        <View style={{ flex: 1 }}><Button kind="secondary" icon="bell-outline" title="Recordatorios" onPress={() => router.push('/ajustes/recordatorios')} /></View>
+        <View style={{ flex: 1 }}><Button kind="secondary" icon="map-marker-outline" title="Zonas" onPress={() => router.push('/ajustes/zonas')} /></View>
       </Row>
-      <Button kind="secondary" title="💾 Backup de tus datos" onPress={() => router.push('/ajustes/backup')} />
+      <Button kind="secondary" icon="cloud-upload-outline" title="Backup de tus datos" onPress={() => router.push('/ajustes/backup')} />
       <Card>
         <T bold size={18}>Unidades</T>
         <T muted size={14}>Glucemia</T>

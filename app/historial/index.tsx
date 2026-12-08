@@ -1,20 +1,19 @@
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { listRecentHistory, type HistoryEntry } from '../../src/data/repositories/meals';
 import { useApp } from '../../src/features/app/AppContext';
-import { describeEntry, editHref } from '../../src/features/history/describe';
+import { EntryRow } from '../../src/features/history/EntryRow';
 import { dayLabel } from '../../src/features/history/time';
-import { formatTime } from '../../src/i18n/es';
-import { Button, HistoryRow, Screen, T } from '../../src/ui/components';
+import { Button, Screen, T } from '../../src/ui/components';
 
 const PAGE = 50;
 
 /** Todo lo registrado, agrupado por día. Tocá un registro para corregirlo o borrarlo. */
 export default function Historial() {
   const db = useSQLiteContext();
-  const { settings, dataVersion } = useApp();
+  const { dataVersion } = useApp();
   const [items, setItems] = useState<HistoryEntry[]>([]);
   const [more, setMore] = useState(true);
 
@@ -52,11 +51,7 @@ export default function Historial() {
         return (
           <View key={`${h.kind}-${h.id}`} style={{ gap: 8 }}>
             {header ? <T bold size={18}>{header}</T> : null}
-            <HistoryRow
-              time={formatTime(h.ts)}
-              text={describeEntry(h, settings.glucoseUnit, settings.carbUnit, settings.gramsPerPortion)}
-              onPress={() => router.push(editHref(h))}
-            />
+            <EntryRow h={h} />
           </View>
         );
       })}

@@ -7,7 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DATABASE_NAME, initDatabase } from '../src/data/db/init';
 import { AppProvider } from '../src/features/app/AppContext';
 import { NotificationBridge } from '../src/features/notifications/NotificationBridge';
-import { useIsDark, usePalette } from '../src/ui/theme';
+import { FONT, useIsDark, usePalette } from '../src/ui/theme';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -30,10 +30,18 @@ function Navigator() {
     <ThemeProvider
       value={{ ...base, colors: { ...base.colors, background: p.bg, card: p.card, text: p.text, primary: p.primary, border: p.border } }}
     >
-      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <StatusBar style="light" />
       <NotificationBridge />
-      <Stack screenOptions={{ headerTitleStyle: { fontSize: 20 }, animation: 'none' }}>
-        <Stack.Screen name="index" options={{ title: 'Mi Diabetes' }} />
+      <Stack
+        screenOptions={{
+          headerTitleStyle: { fontSize: 20, fontFamily: FONT, fontWeight: '700' },
+          headerStyle: { backgroundColor: p.header },
+          headerTintColor: p.headerText,
+          headerShadowVisible: false,
+          animation: 'none',
+        }}
+      >
+        <Stack.Screen name="index" options={{ title: 'Mi Diabetes', headerTitleStyle: { fontSize: 24, fontFamily: FONT, fontWeight: '800' } }} />
         <Stack.Screen name="bienvenida" options={{ title: 'Antes de empezar', headerBackVisible: false }} />
         <Stack.Screen name="glucemia/nueva" options={{ title: 'Nueva glucemia' }} />
         <Stack.Screen name="voy-a-comer/carbos" options={{ title: '1 · ¿Qué vas a comer?' }} />

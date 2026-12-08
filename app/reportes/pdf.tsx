@@ -74,7 +74,7 @@ export default function PdfMedico() {
         <T>• Registro día por día</T>
       </Card>
       {busy ? <ActivityIndicator size="large" /> : null}
-      <Button big title="📄 Crear y compartir PDF" onPress={generate} disabled={busy} />
+      <Button big icon="file-pdf-box" title="Crear y compartir PDF" onPress={generate} disabled={busy} />
       <T muted size={13}>
         Se abre el menú para compartir: podés mandarlo por WhatsApp o mail, o guardarlo en Drive o en el celular.
       </T>
