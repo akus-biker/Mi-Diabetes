@@ -100,6 +100,7 @@ export default function Home() {
         <View style={{ flex: 1 }}><Button kind="secondary" title="Tratamiento" onPress={() => router.push('/perfil')} /></View>
         <View style={{ flex: 1 }}><Button kind="secondary" title="Ajustes" onPress={() => router.push('/ajustes')} /></View>
       </Row>
+      <Button kind="secondary" title="📊 Reportes y HbA1c" onPress={() => router.push('/reportes')} />
 
       <T bold size={18}>Últimos registros</T>
       {history.length === 0 ? <T muted>Acá vas a ver tus glucemias, comidas e insulina.</T> : null}
