@@ -1,0 +1,143 @@
+import type { ReactNode } from 'react';
+import {
+  Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  type StyleProp, type TextInputProps, type ViewStyle,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { usePalette } from './theme';
+
+export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
+  const p = usePalette();
+  const body = <View style={styles.inner}>{children}</View>;
+  return (
+    <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: p.bg }}>
+      {scroll ? (
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 32 }}>
+          {body}
+        </ScrollView>
+      ) : (
+        body
+      )}
+    </SafeAreaView>
+  );
+}
+
+export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const p = usePalette();
+  return (
+    <View style={[styles.card, { backgroundColor: p.card, borderColor: p.border }, style]}>{children}</View>
+  );
+}
+
+export function T({
+  children, muted, size = 16, bold, color, center,
+}: { children: ReactNode; muted?: boolean; size?: number; bold?: boolean; color?: string; center?: boolean }) {
+  const p = usePalette();
+  return (
+    <Text
+      style={{
+        color: color ?? (muted ? p.muted : p.text),
+        fontSize: size,
+        fontWeight: bold ? '700' : '400',
+        textAlign: center ? 'center' : 'left',
+      }}
+    >
+      {children}
+    </Text>
+  );
+}
+
+type ButtonKind = 'primary' | 'secondary' | 'danger';
+export function Button({
+  title, onPress, kind = 'primary', big, disabled, accessibilityHint,
+}: {
+  title: string; onPress: () => void; kind?: ButtonKind; big?: boolean; disabled?: boolean; accessibilityHint?: string;
+}) {
+  const p = usePalette();
+  const bg = kind === 'primary' ? p.primary : kind === 'danger' ? p.danger : p.card;
+  const fg = kind === 'secondary' ? p.text : p.primaryText;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        big && styles.buttonBig,
+        { backgroundColor: bg, borderColor: kind === 'secondary' ? p.border : bg, opacity: disabled ? 0.4 : pressed ? 0.8 : 1 },
+      ]}
+    >
+      <Text style={{ color: fg, fontSize: big ? 24 : 18, fontWeight: '700' }}>{title}</Text>
+    </Pressable>
+  );
+}
+
+export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress: () => void }) {
+  const p = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[
+        styles.chip,
+        { borderColor: selected ? p.primary : p.border, backgroundColor: selected ? p.primary : p.card },
+      ]}
+    >
+      <Text style={{ color: selected ? p.primaryText : p.text, fontSize: 16 }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function Row({ children, gap = 8, wrap }: { children: ReactNode; gap?: number; wrap?: boolean }) {
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap, flexWrap: wrap ? 'wrap' : 'nowrap' }}>{children}</View>;
+}
+
+export function Field({
+  label, hint, big, style, ...input
+}: TextInputProps & { label?: string; hint?: string; big?: boolean }) {
+  const p = usePalette();
+  return (
+    <View style={{ gap: 4, flex: style ? undefined : undefined }}>
+      {label ? <T muted size={14}>{label}</T> : null}
+      <TextInput
+        placeholderTextColor={p.muted}
+        {...input}
+        style={[
+          styles.input,
+          big && styles.inputBig,
+          { color: p.text, borderColor: p.border, backgroundColor: p.card },
+          style,
+        ]}
+      />
+      {hint ? <T muted size={12}>{hint}</T> : null}
+    </View>
+  );
+}
+
+export function Banner({ kind, children }: { kind: 'danger' | 'warning' | 'info'; children: ReactNode }) {
+  const p = usePalette();
+  const color = kind === 'danger' ? p.danger : kind === 'warning' ? p.warning : p.primary;
+  const bg = kind === 'danger' ? p.hypoBg : kind === 'warning' ? p.hyperBg : p.card;
+  return (
+    <View accessibilityRole="alert" style={[styles.banner, { borderColor: color, backgroundColor: bg }]}>
+      {typeof children === 'string' ? <T color={p.text}>{children}</T> : children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  inner: { padding: 16, gap: 14 },
+  card: { borderRadius: 14, borderWidth: 1, padding: 14, gap: 8 },
+  button: {
+    minHeight: 52, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  buttonBig: { minHeight: 76, borderRadius: 16 },
+  chip: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 9, minHeight: 40 },
+  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 18, minHeight: 48 },
+  inputBig: { fontSize: 44, fontWeight: '700', textAlign: 'center', minHeight: 84 },
+  banner: { borderLeftWidth: 5, borderRadius: 10, padding: 12, gap: 6 },
+});
