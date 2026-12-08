@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, View } from 'react-native';
 import { glucoseForInput, parseDecimal, toMgdl, type CarbUnit, type GlucoseUnit } from '../../src/domain';
 import { saveSettings, type AppSettings } from '../../src/data/repositories/settings';
 import { DEFAULT_HYPO_MESSAGE } from '../../src/data/db/migrations';
@@ -48,6 +48,10 @@ export default function Ajustes() {
 
   return (
     <Screen>
+      <Row gap={8}>
+        <View style={{ flex: 1 }}><Button kind="secondary" title="🔔 Recordatorios" onPress={() => router.push('/ajustes/recordatorios')} /></View>
+        <View style={{ flex: 1 }}><Button kind="secondary" title="💉 Zonas" onPress={() => router.push('/ajustes/zonas')} /></View>
+      </Row>
       <Card>
         <T bold size={18}>Unidades</T>
         <T muted size={14}>Glucemia</T>

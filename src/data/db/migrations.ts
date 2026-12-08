@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { FOODS_AR } from '../seed/foodsAr';
+import { newId } from '../repositories/common';
 
 /**
  * Migraciones en orden. Cada una corre UNA vez, dentro de una transacción
@@ -185,6 +186,35 @@ const MIGRATIONS: ((db: SQLiteDatabase) => Promise<void>)[] = [
         f.giLevel, now, now,
       );
     }
+  },
+
+  // v2 (paso 3): recordatorios y zonas preferidas para cada insulina
+  async (db) => {
+    await db.execAsync(`
+      CREATE TABLE reminders (
+        id TEXT PRIMARY KEY NOT NULL,
+        type TEXT NOT NULL,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        time_of_day_min INTEGER,
+        days_mask INTEGER NOT NULL DEFAULT 127,
+        offset_min INTEGER,
+        hours_without_log INTEGER,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+      CREATE INDEX idx_reminders_type ON reminders(type);
+      CREATE INDEX idx_doses_site ON insulin_doses(site_zone, ts);
+
+      ALTER TABLE app_settings ADD COLUMN rapid_zones TEXT;
+      ALTER TABLE app_settings ADD COLUMN basal_zones TEXT;
+    `);
+    const now = Date.now();
+    // Los controles post-bolo (2 h) y post-hipo (15 min) vienen activados.
+    await db.runAsync(
+      `INSERT INTO reminders (id, type, enabled, offset_min, created_at, updated_at)
+       VALUES (?, 'post_bolus', 1, 120, ?, ?), (?, 'hypo_recheck', 1, 15, ?, ?)`,
+      newId(), now, now, newId(), now, now,
+    );
   },
 ];
 

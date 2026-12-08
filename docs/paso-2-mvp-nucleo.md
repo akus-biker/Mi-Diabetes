@@ -25,10 +25,9 @@ Qué incluye esta versión y cómo probarla en tu celular.
 
 Todo se guarda solo en el celular, en una base cifrada (SQLCipher) con la clave en el Keystore de Android.
 
-## Qué todavía NO hace (paso 3)
+## Qué todavía NO hace
 
-- Registro manual de insulina (basal o rápida suelta) y mapa de zonas de aplicación.
-- Notificaciones: recordatorio de basal, control 2 h después del bolo y control 15 min después de una hipo.
+Registro manual de insulina, zonas y notificaciones: ver `docs/paso-3-insulina-recordatorios.md`.
 
 ## Cómo probarlo en tu celular (Android)
 
