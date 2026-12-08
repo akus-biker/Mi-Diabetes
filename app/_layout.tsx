@@ -41,6 +41,7 @@ function Navigator() {
         <Stack.Screen name="voy-a-comer/bolo" options={{ title: '3 · Bolo sugerido' }} />
         <Stack.Screen name="alimentos/index" options={{ title: 'Alimentos' }} />
         <Stack.Screen name="alimentos/nuevo" options={{ title: 'Nuevo producto' }} />
+        <Stack.Screen name="alimentos/escanear" options={{ title: 'Escanear código' }} />
         <Stack.Screen name="perfil/index" options={{ title: 'Mi tratamiento' }} />
         <Stack.Screen name="ajustes/index" options={{ title: 'Ajustes' }} />
         <Stack.Screen name="ajustes/recordatorios" options={{ title: 'Recordatorios' }} />
