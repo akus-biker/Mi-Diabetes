@@ -52,6 +52,7 @@ export default function Ajustes() {
         <View style={{ flex: 1 }}><Button kind="secondary" title="🔔 Recordatorios" onPress={() => router.push('/ajustes/recordatorios')} /></View>
         <View style={{ flex: 1 }}><Button kind="secondary" title="💉 Zonas" onPress={() => router.push('/ajustes/zonas')} /></View>
       </Row>
+      <Button kind="secondary" title="💾 Backup de tus datos" onPress={() => router.push('/ajustes/backup')} />
       <Card>
         <T bold size={18}>Unidades</T>
         <T muted size={14}>Glucemia</T>

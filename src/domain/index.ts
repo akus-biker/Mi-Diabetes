@@ -10,6 +10,8 @@ export * from './suggestions/suggestions';
 export * from './injectionSites/sites';
 export * from './insulin/doseChecks';
 export * from './reminders/reminders';
+export * from './stats/stats';
+export * from './stats/periods';
 export * from './foods/barcode';
 export * from './foods/openFoodFacts';
 export * from './foods/nutritionLabel';
