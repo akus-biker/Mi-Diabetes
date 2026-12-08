@@ -209,8 +209,11 @@ export interface HistoryEntry {
   detail: string | null;
 }
 
-/** Últimos eventos mezclados (glucemias, comidas y dosis) para la pantalla de inicio. */
-export async function listRecentHistory(db: SQLiteDatabase, limit = 15): Promise<HistoryEntry[]> {
+/**
+ * Eventos mezclados (glucemias, comidas y dosis), del más nuevo al más viejo.
+ * Con `beforeTs` trae los anteriores a ese momento (para "ver más").
+ */
+export async function listRecentHistory(db: SQLiteDatabase, limit = 15, beforeTs = Number.MAX_SAFE_INTEGER): Promise<HistoryEntry[]> {
   return db.getAllAsync<HistoryEntry>(
     `SELECT * FROM (
        SELECT 'glucose' AS kind, id, ts, value_mgdl AS value, context AS detail FROM glucose_readings WHERE deleted_at IS NULL
@@ -218,7 +221,91 @@ export async function listRecentHistory(db: SQLiteDatabase, limit = 15): Promise
        SELECT 'meal', id, ts, total_carbs_g, meal_type FROM meals WHERE deleted_at IS NULL
        UNION ALL
        SELECT 'dose', id, ts, units, kind || '|' || COALESCE(site_zone, '') FROM insulin_doses WHERE deleted_at IS NULL
-     ) ORDER BY ts DESC LIMIT ?`,
-    limit,
+     ) WHERE ts < ? ORDER BY ts DESC LIMIT ?`,
+    beforeTs, limit,
   );
+}
+
+export interface MealDetail {
+  id: string;
+  ts: number;
+  mealType: SegmentLabel;
+  totalCarbsG: number;
+  note: string | null;
+  items: MealItemDraft[];
+  /** Dosis de la calculadora que se registró con esta comida (si sigue sin borrar). */
+  linkedDose: { id: string; units: number } | null;
+}
+
+export async function getMeal(db: SQLiteDatabase, id: string): Promise<MealDetail | null> {
+  const m = await db.getFirstAsync<{ id: string; ts: number; meal_type: SegmentLabel; total_carbs_g: number; note: string | null }>(
+    'SELECT id, ts, meal_type, total_carbs_g, note FROM meals WHERE id = ? AND deleted_at IS NULL',
+    id,
+  );
+  if (!m) return null;
+  const items = await db.getAllAsync<{ food_id: string | null; name_snapshot: string; grams: number | null; carbs_g: number; fiber_g: number }>(
+    'SELECT food_id, name_snapshot, grams, carbs_g, fiber_g FROM meal_items WHERE meal_id = ?',
+    id,
+  );
+  const dose = await db.getFirstAsync<{ id: string; units: number }>(
+    `SELECT d.id, d.units FROM bolus_calculations c JOIN insulin_doses d ON d.id = c.insulin_dose_id
+     WHERE c.meal_id = ? AND d.deleted_at IS NULL LIMIT 1`,
+    id,
+  );
+  return {
+    id: m.id,
+    ts: m.ts,
+    mealType: m.meal_type,
+    totalCarbsG: m.total_carbs_g,
+    note: m.note,
+    items: items.map((i) => ({ foodId: i.food_id, name: i.name_snapshot, grams: i.grams, carbsG: i.carbs_g, fiberG: i.fiber_g })),
+    linkedDose: dose ?? null,
+  };
+}
+
+export interface MealEdit {
+  ts: number;
+  mealType: SegmentLabel;
+  totalCarbsG: number;
+  note: string | null;
+  carbsConfirmed?: boolean;
+}
+
+/**
+ * Corrige una comida (hora, tipo, total de carbos o nota).
+ * El cálculo del bolo que se hizo en su momento queda guardado tal cual (es historia).
+ */
+export async function updateMeal(db: SQLiteDatabase, id: string, e: MealEdit) {
+  const v = validateMealCarbs(e.totalCarbsG);
+  if (v.level === 'reject' || (v.level === 'confirm' && !e.carbsConfirmed)) {
+    throw new ValidationError(v.message ?? 'Carbohidratos inválidos');
+  }
+  if (validateEventTime(e.ts, Date.now()).level === 'reject') throw new ValidationError('La hora no puede ser futura');
+  const r = await db.runAsync(
+    `UPDATE meals SET ts = ?, tz_offset_min = ?, meal_type = ?, total_carbs_g = ?, note = ?, updated_at = ?
+     WHERE id = ? AND deleted_at IS NULL`,
+    e.ts, tzOffsetMin(e.ts), e.mealType, e.totalCarbsG, e.note, Date.now(), id,
+  );
+  if (r.changes === 0) throw new ValidationError('Ese registro ya no existe');
+}
+
+/** Borra una comida; si `alsoDose`, también la insulina que se registró con ella. */
+export async function deleteMeal(db: SQLiteDatabase, id: string, alsoDose: boolean) {
+  const now = Date.now();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('UPDATE meals SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL', now, id);
+    if (alsoDose) {
+      await db.runAsync(
+        `UPDATE insulin_doses SET deleted_at = ? WHERE deleted_at IS NULL AND id IN
+           (SELECT insulin_dose_id FROM bolus_calculations WHERE meal_id = ? AND insulin_dose_id IS NOT NULL)`,
+        now, id,
+      );
+    }
+  });
+}
+
+/** Momentos de las comidas desde `sinceMs` (para no recordar "antes de comer" si ya comiste). */
+export async function listMealTimesSince(db: SQLiteDatabase, sinceMs: number): Promise<number[]> {
+  const rows = await db.getAllAsync<{ ts: number }>('SELECT ts FROM meals WHERE deleted_at IS NULL AND ts >= ?', sinceMs);
+  return rows.map((r) => r.ts);
 }

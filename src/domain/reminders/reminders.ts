@@ -23,7 +23,20 @@ export interface FollowUpSettings {
   hypoMin: number;
 }
 
-export type PlannedKind = 'basal' | 'post_bolus' | 'hypo_recheck';
+export type PlannedKind = 'basal' | 'post_bolus' | 'hypo_recheck' | 'pre_meal' | 'no_glucose';
+
+/** Recordatorio "antes de comer": misma forma que el de basal, sin segundo aviso. */
+export type PreMealReminder = Omit<BasalReminder, 'nagAfterMin'>;
+
+export interface NoGlucoseSettings {
+  enabled: boolean;
+  /** Avisa si pasaron estas horas sin cargar una glucemia. */
+  hours: number;
+}
+
+/** Horario de silencio para el aviso de "no medís": de 23:00 a 07:00 no suena. */
+export const QUIET_START_MIN = 23 * 60;
+export const QUIET_END_MIN = 7 * 60;
 
 export interface PlannedNotification {
   /** Identificador estable: sirve para cancelar o no duplicar. */
@@ -203,6 +216,92 @@ export function validateBasalReminder(r: Pick<BasalReminder, 'timeOfDayMin' | 'd
   if (r.nagAfterMin !== null && (r.nagAfterMin < 10 || r.nagAfterMin > 180)) {
     return 'El segundo aviso tiene que ser entre 10 y 180 minutos después.';
   }
+  return null;
+}
+
+/**
+ * Recordatorios "antes de comer" de los próximos `horizonDays` días.
+ * Si ya registraste una comida en las 2 horas antes del horario (o hasta 1 h después),
+ * ese día no avisa. `mealName` devuelve el nombre de la comida para ese horario (ej. "el almuerzo").
+ */
+export function planPreMealReminders(
+  reminders: PreMealReminder[],
+  mealTs: number[],
+  nowMs: number,
+  mealName: (minuteOfDay: number) => string | null = () => null,
+  horizonDays = 14,
+): PlannedNotification[] {
+  const out: PlannedNotification[] = [];
+  const start = new Date(nowMs);
+  start.setHours(0, 0, 0, 0);
+  for (const r of reminders) {
+    if (!r.enabled) continue;
+    for (let d = 0; d <= horizonDays; d++) {
+      const at = new Date(start);
+      at.setDate(start.getDate() + d);
+      if (!dayInMask(r.daysMask, at.getDay())) continue;
+      at.setHours(Math.floor(r.timeOfDayMin / 60), r.timeOfDayMin % 60, 0, 0);
+      const base = at.getTime();
+      if (base <= nowMs) continue;
+      if (mealTs.some((ts) => ts >= base - 2 * HOUR && ts <= base + HOUR)) continue;
+      const name = mealName(r.timeOfDayMin);
+      out.push({
+        id: `pre_meal:${r.id}:${base}`,
+        kind: 'pre_meal',
+        fireAt: base,
+        title: name ? `🍽 Se acerca ${name}` : '🍽 ¿Vas a comer?',
+        body: 'Antes de comer, medite la glucemia y calculá el bolo con "Voy a comer".',
+        url: '/voy-a-comer/carbos',
+      });
+    }
+  }
+  return out.sort((a, b) => a.fireAt - b.fireAt);
+}
+
+/** true si el minuto del día cae en el horario de silencio (23:00 a 07:00). */
+export const isQuietMinute = (minute: number) => minute >= QUIET_START_MIN || minute < QUIET_END_MIN;
+
+/**
+ * Aviso "hace X horas que no medís": uno solo, a las `hours` horas de la última glucemia.
+ * Si cae de noche (23 a 7) se corre a las 7:00. Si ya pasó (por ej. abriste la app tarde),
+ * no se agenda: el aviso lo ves en la pantalla de inicio.
+ */
+export function planNoGlucoseAlert(
+  lastGlucoseTs: number | null,
+  s: NoGlucoseSettings,
+  nowMs: number,
+): PlannedNotification | null {
+  if (!s.enabled || lastGlucoseTs === null) return null;
+  const at = new Date(lastGlucoseTs + s.hours * HOUR);
+  const minute = at.getHours() * 60 + at.getMinutes();
+  if (isQuietMinute(minute)) {
+    if (minute >= QUIET_START_MIN) at.setDate(at.getDate() + 1);
+    at.setHours(QUIET_END_MIN / 60, 0, 0, 0);
+  }
+  const fireAt = at.getTime();
+  if (fireAt <= nowMs) return null;
+  const h = Math.floor((fireAt - lastGlucoseTs) / HOUR);
+  return {
+    id: 'no_glucose',
+    kind: 'no_glucose',
+    fireAt,
+    title: '🩸 Hace rato que no medís',
+    body: `Hace ${h} horas que no cargás una glucemia. Tocá para medir.`,
+    url: '/glucemia/nueva',
+  };
+}
+
+/** Para la pantalla de inicio: horas sin medir si ya superaste el límite, si no null. */
+export function hoursWithoutGlucose(lastGlucoseTs: number | null, s: NoGlucoseSettings, nowMs: number): number | null {
+  if (!s.enabled || lastGlucoseTs === null) return null;
+  const h = (nowMs - lastGlucoseTs) / HOUR;
+  return h >= s.hours ? Math.floor(h) : null;
+}
+
+export const NO_GLUCOSE_HOURS = [4, 6, 8, 12];
+
+export function validateNoGlucose(s: NoGlucoseSettings): string | null {
+  if (!Number.isInteger(s.hours) || s.hours < 2 || s.hours > 24) return 'El aviso tiene que ser entre 2 y 24 horas.';
   return null;
 }
 

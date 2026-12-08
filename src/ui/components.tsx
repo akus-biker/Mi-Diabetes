@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type StyleProp, type TextInputProps, type ViewStyle,
@@ -95,13 +95,55 @@ export function Row({ children, gap = 8, wrap }: { children: ReactNode; gap?: nu
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap, flexWrap: wrap ? 'wrap' : 'nowrap' }}>{children}</View>;
 }
 
+/**
+ * Botón "ⓘ" que despliega una explicación corta. Sirve al lado de un título o casillero.
+ */
+export function HelpButton({ open, onPress, label }: { open: boolean; onPress: () => void; label: string }) {
+  const p = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Ayuda: ${label}`}
+      accessibilityState={{ expanded: open }}
+      hitSlop={10}
+      onPress={onPress}
+      style={[styles.helpBtn, { borderColor: p.primary, backgroundColor: open ? p.primary : 'transparent' }]}
+    >
+      <Text style={{ color: open ? p.primaryText : p.primary, fontSize: 14, fontWeight: '700' }}>?</Text>
+    </Pressable>
+  );
+}
+
+export function HelpBox({ children }: { children: ReactNode }) {
+  const p = usePalette();
+  return (
+    <View style={[styles.helpBox, { borderColor: p.primary, backgroundColor: p.bg }]}>
+      {typeof children === 'string' ? <T size={15}>{children}</T> : children}
+    </View>
+  );
+}
+
+/** Título con su botón de ayuda; al tocarlo muestra la explicación abajo. */
+export function LabelWithHelp({ label, help, size = 14, bold, muted = true }: { label: string; help: ReactNode; size?: number; bold?: boolean; muted?: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ gap: 6 }}>
+      <Row gap={8}>
+        <View style={{ flexShrink: 1 }}><T muted={muted} size={size} bold={bold}>{label}</T></View>
+        <HelpButton open={open} onPress={() => setOpen((o) => !o)} label={label} />
+      </Row>
+      {open ? <HelpBox>{help}</HelpBox> : null}
+    </View>
+  );
+}
+
 export function Field({
-  label, hint, big, style, ...input
-}: TextInputProps & { label?: string; hint?: string; big?: boolean }) {
+  label, hint, help, big, style, ...input
+}: TextInputProps & { label?: string; hint?: string; help?: ReactNode; big?: boolean }) {
   const p = usePalette();
   return (
     <View style={{ gap: 4, flex: style ? undefined : undefined }}>
-      {label ? <T muted size={14}>{label}</T> : null}
+      {label && help ? <LabelWithHelp label={label} help={help} /> : label ? <T muted size={14}>{label}</T> : null}
       <TextInput
         placeholderTextColor={p.muted}
         {...input}
@@ -139,5 +181,26 @@ const styles = StyleSheet.create({
   chip: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 9, minHeight: 40 },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 18, minHeight: 48 },
   inputBig: { fontSize: 44, fontWeight: '700', textAlign: 'center', minHeight: 84 },
+  helpBtn: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  helpBox: { borderLeftWidth: 4, borderRadius: 8, padding: 10, gap: 6 },
   banner: { borderLeftWidth: 5, borderRadius: 10, padding: 12, gap: 6 },
 });
+
+/** Una línea del historial que se puede tocar para editarla. */
+export function HistoryRow({ time, text, onPress }: { time: string; text: string; onPress: () => void }) {
+  const p = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint="Abre el registro para corregirlo o borrarlo"
+      onPress={onPress}
+      style={({ pressed }) => [styles.card, { backgroundColor: p.card, borderColor: p.border, paddingVertical: 10, opacity: pressed ? 0.7 : 1 }]}
+    >
+      <Row gap={10}>
+        <T muted size={14}>{time}</T>
+        <View style={{ flex: 1 }}><T>{text}</T></View>
+        <T muted size={18}>›</T>
+      </Row>
+    </Pressable>
+  );
+}

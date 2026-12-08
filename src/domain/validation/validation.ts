@@ -37,9 +37,9 @@ export function validateMealCarbs(grams: number): ValidationResult {
 
 export function validateIcr(icr: number): ValidationResult {
   if (!isNum(icr) || icr < 1 || icr > 100) {
-    return { level: 'reject', message: 'El ratio (ICR) tiene que estar entre 1 y 100 g por unidad.' };
+    return { level: 'reject', message: 'El ratio tiene que estar entre 1 y 100 gramos por unidad. Ojo: es cuántos GRAMOS cubre 1 unidad (ej. 10), no cuántas unidades por gramo.' };
   }
-  if (icr < 2 || icr > 50) return { level: 'confirm', message: `Ratio poco habitual (${icr} g/U). ¿Es correcto?` };
+  if (icr < 2 || icr > 50) return { level: 'confirm', message: `Ratio poco habitual (${icr} g por unidad). Recordá que es cuántos gramos de carbos cubre 1 unidad. ¿Es correcto?` };
   return ok;
 }
 
@@ -47,7 +47,7 @@ export function validateIsf(isf: number): ValidationResult {
   if (!isNum(isf) || isf < 5 || isf > 400) {
     return { level: 'reject', message: 'La sensibilidad (FSI) tiene que estar entre 5 y 400 mg/dL por unidad.' };
   }
-  if (isf < 10 || isf > 200) return { level: 'confirm', message: `Sensibilidad poco habitual (${isf} mg/dL/U). ¿Es correcta?` };
+  if (isf < 10 || isf > 200) return { level: 'confirm', message: `Sensibilidad poco habitual (${isf} mg/dL por unidad). Recordá que es cuánto te baja la glucemia 1 unidad. ¿Es correcta?` };
   return ok;
 }
 
@@ -117,4 +117,13 @@ export function worst(...results: ValidationResult[]): ValidationResult {
     results.find((r) => r.level === 'confirm') ??
     ok
   );
+}
+
+/**
+ * Convierte una indicación del tipo "X unidades cada Y gramos" al ratio que usa la app
+ * (gramos que cubre 1 unidad). Ej.: 1,5 U cada 15 g → 10. null si los datos no sirven.
+ */
+export function icrFromUnitsAndGrams(units: number, grams: number): number | null {
+  if (!isNum(units) || !isNum(grams) || units <= 0 || grams <= 0) return null;
+  return Math.round((grams / units) * 10) / 10;
 }

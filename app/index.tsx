@@ -2,15 +2,17 @@ import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { formatGlucose, formatNumber, glucoseUnitLabel, formatCarbs, type GlucoseContext, type SegmentLabel } from '../src/domain';
+import { formatGlucose, formatNumber, glucoseUnitLabel, hoursWithoutGlucose, type NoGlucoseSettings } from '../src/domain';
 import { getLatestGlucose, type GlucoseReading } from '../src/data/repositories/glucose';
 import { listRecentHistory, type HistoryEntry } from '../src/data/repositories/meals';
+import { getNoGlucoseSettings } from '../src/data/repositories/reminders';
+import { describeEntry, editHref } from '../src/features/history/describe';
 import { useApp } from '../src/features/app/AppContext';
 import { useIob } from '../src/features/app/useIob';
 import { mealFlow } from '../src/features/bolus/mealFlow';
-import { CONTEXT_LABELS, SEGMENT_LABELS, formatTime, siteLabel, timeAgo } from '../src/i18n/es';
+import { CONTEXT_LABELS, formatTime, timeAgo } from '../src/i18n/es';
 import { requestPermission } from '../src/services/notifications/notifications';
-import { Banner, Button, Card, Row, Screen, T } from '../src/ui/components';
+import { Banner, Button, Card, HistoryRow, Row, Screen, T } from '../src/ui/components';
 import { glucoseColor, usePalette } from '../src/ui/theme';
 
 export default function Home() {
@@ -20,6 +22,7 @@ export default function Home() {
   const iob = useIob();
   const [last, setLast] = useState<GlucoseReading | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [noGlucose, setNoGlucose] = useState<NoGlucoseSettings | null>(null);
   const ready = !!settings.disclaimerAcceptedAt && !!profile;
 
   // La primera vez, Android pide permiso para mostrar notificaciones (recordatorios).
@@ -30,10 +33,11 @@ export default function Home() {
   useFocusEffect(
     useCallback(() => {
       let alive = true;
-      Promise.all([getLatestGlucose(db), listRecentHistory(db, 12)]).then(([g, h]) => {
+      Promise.all([getLatestGlucose(db), listRecentHistory(db, 12), getNoGlucoseSettings(db)]).then(([g, h, ng]) => {
         if (!alive) return;
         setLast(g);
         setHistory(h);
+        setNoGlucose(ng);
       });
       return () => {
         alive = false;
@@ -50,6 +54,7 @@ export default function Home() {
     : p.muted;
   const isHypo = last && last.valueMgdl < settings.hypoThreshold && Date.now() - last.ts < 60 * 60_000;
   const isHyper = last && last.valueMgdl > settings.hyperThreshold && Date.now() - last.ts < 60 * 60_000;
+  const hoursNoGlucose = noGlucose && last ? hoursWithoutGlucose(last.ts, noGlucose, Date.now()) : null;
 
   return (
     <Screen>
@@ -81,6 +86,12 @@ export default function Home() {
           <T>{settings.hypoMessage}</T>
         </Banner>
       ) : null}
+      {hoursNoGlucose !== null ? (
+        <Banner kind="warning">
+          <T bold>Hace {hoursNoGlucose} horas que no medís</T>
+          <Button kind="secondary" title="🩸 Medir ahora" onPress={() => router.push('/glucemia/nueva')} />
+        </Banner>
+      ) : null}
       {isHyper ? <Banner kind="warning">Glucemia alta. Revisá cetonas si te lo indicó tu médico y seguí sus indicaciones.</Banner> : null}
 
       <Button
@@ -103,29 +114,17 @@ export default function Home() {
 
       <T bold size={18}>Últimos registros</T>
       {history.length === 0 ? <T muted>Acá vas a ver tus glucemias, comidas e insulina.</T> : null}
+      {history.length > 0 ? <T muted size={14}>Tocá un registro para corregirlo o borrarlo.</T> : null}
       {history.map((h) => (
-        <Card key={`${h.kind}-${h.id}`} style={{ paddingVertical: 10 }}>
-          <Row gap={10}>
-            <T muted size={14}>{formatTime(h.ts)}</T>
-            <View style={{ flex: 1 }}>
-              <T>{describe(h, unit, settings.carbUnit, settings.gramsPerPortion)}</T>
-            </View>
-          </Row>
-        </Card>
+        <HistoryRow
+          key={`${h.kind}-${h.id}`}
+          time={formatTime(h.ts)}
+          text={describeEntry(h, unit, settings.carbUnit, settings.gramsPerPortion)}
+          onPress={() => router.push(editHref(h))}
+        />
       ))}
+      {history.length > 0 ? <Button kind="secondary" title="Ver todo el historial" onPress={() => router.push('/historial')} /> : null}
     </Screen>
   );
 }
 
-function describe(
-  h: HistoryEntry, unit: 'mg_dl' | 'mmol_l', carbUnit: 'grams' | 'portions', gpp: number,
-): string {
-  if (h.kind === 'glucose') {
-    return `🩸 ${formatGlucose(h.value, unit)} ${glucoseUnitLabel(unit)} · ${CONTEXT_LABELS[h.detail as GlucoseContext] ?? ''}`;
-  }
-  if (h.kind === 'meal') {
-    return `🍽 ${SEGMENT_LABELS[h.detail as SegmentLabel] ?? 'Comida'} · ${formatCarbs(h.value, carbUnit, gpp)}`;
-  }
-  const [kind, site] = (h.detail ?? '').split('|');
-  return `💉 ${formatNumber(h.value, 1)} U ${kind === 'basal' ? 'basal' : 'rápida'}${site ? ` · ${siteLabel(site)}` : ''}`;
-}

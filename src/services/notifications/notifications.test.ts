@@ -1,8 +1,9 @@
 import { migrate } from '../../data/db/migrations';
 import { openTestDb } from '../../data/__tests__/nodeSqliteAdapter';
 import { addInsulinDose } from '../../data/repositories/insulin';
-import { saveBasalReminder } from '../../data/repositories/reminders';
-import { afterDoseSaved, afterGlucoseSaved, syncBasalReminders } from './notifications';
+import { saveBasalReminder, savePreMealReminder } from '../../data/repositories/reminders';
+import { addGlucoseReading } from '../../data/repositories/glucose';
+import { afterDoseSaved, afterGlucoseSaved, afterMealSaved, afterRecordChanged, syncBasalReminders, syncScheduledReminders } from './notifications';
 
 jest.mock('expo-crypto', () => ({ randomUUID: () => require('crypto').randomUUID() }));
 
@@ -92,5 +93,41 @@ describe('servicio de notificaciones', () => {
     await expect(afterDoseSaved(db, { id: 'd', ts: Date.now(), kind: 'rapid' })).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
+  });
+});
+
+describe('avisos nuevos: antes de comer y horas sin medir', () => {
+  it('agenda "antes de comer" y lo saltea hoy si ya registraste la comida', async () => {
+    const db = await setup();
+    const in2h = new Date(Date.now() + 2 * 60 * MIN);
+    await savePreMealReminder(db, { enabled: true, timeOfDayMin: in2h.getHours() * 60 + in2h.getMinutes(), daysMask: 127 });
+    await syncScheduledReminders(db);
+    expect(kinds().every((k) => k === 'pre_meal')).toBe(true);
+    const before = mockScheduled.size;
+    await db.runAsync(
+      `INSERT INTO meals (id, ts, tz_offset_min, meal_type, total_carbs_g, created_at, updated_at) VALUES ('m', ?, 0, 'almuerzo', 50, 0, 0)`,
+      Date.now(),
+    );
+    await afterMealSaved(db);
+    expect(mockScheduled.size).toBe(before - 1);
+  });
+
+  it('cargar una glucemia agenda el aviso de horas sin medir (6 h por defecto, nunca de noche)', async () => {
+    const db = await setup();
+    const id = await addGlucoseReading(db, { ts: Date.now(), valueMgdl: 110, context: 'other' });
+    await afterGlucoseSaved(db, { id, ts: Date.now(), valueMgdl: 110 }, 70);
+    const n = mockScheduled.get('no_glucose')!;
+    expect(n).toBeDefined();
+    const h = new Date(n.trigger.date).getHours();
+    expect(h >= 7 && h < 23).toBe(true);
+    expect(n.trigger.date - Date.now()).toBeGreaterThanOrEqual(6 * 60 * MIN - 1000);
+  });
+
+  it('borrar una dosis rápida cancela su control post-bolo', async () => {
+    const db = await setup();
+    await afterDoseSaved(db, { id: 'd1', ts: Date.now(), kind: 'rapid' });
+    expect(mockScheduled.has('post_bolus:d1')).toBe(true);
+    await afterRecordChanged(db, { kind: 'dose', id: 'd1', deleted: true });
+    expect(mockScheduled.has('post_bolus:d1')).toBe(false);
   });
 });

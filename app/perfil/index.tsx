@@ -3,13 +3,14 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import {
-  ALL_SEGMENTS, MGDL_PER_MMOL, formatHHMM, formatNumber, glucoseForInput, glucoseUnitLabel,
+  ALL_SEGMENTS, MGDL_PER_MMOL, formatHHMM, icrFromUnitsAndGrams, formatNumber, glucoseForInput, glucoseUnitLabel,
   isfToMgdl, parseDecimal, parseHHMM, toMgdl, type IobModel, type SegmentLabel, type TherapyProfile,
 } from '../../src/domain';
 import { saveProfile, validateProfile } from '../../src/data/repositories/profile';
 import { useApp } from '../../src/features/app/AppContext';
 import { SEGMENT_LABELS } from '../../src/i18n/es';
-import { Banner, Button, Card, Chip, Field, Row, Screen, T } from '../../src/ui/components';
+import { HELP, RATIO_HELP, SENSITIVITY_HELP } from '../../src/i18n/help';
+import { Banner, Button, Card, Chip, Field, HelpBox, LabelWithHelp, Row, Screen, T } from '../../src/ui/components';
 import { confirmAsync, showError } from '../../src/ui/confirm';
 
 /** Horarios de arranque propuestos (no son valores médicos; se pueden cambiar). */
@@ -131,7 +132,8 @@ export default function Perfil() {
 
       <Card>
         <T bold size={18}>Glucemia</T>
-        <Field label={`Objetivo (${gl})`} value={target} onChangeText={setTarget} keyboardType="decimal-pad" />
+        <Field label={`Objetivo (${gl})`} help={HELP.target(gl)} value={target} onChangeText={setTarget} keyboardType="decimal-pad" />
+        <LabelWithHelp label="Rango" help={HELP.range} />
         <Row>
           <View style={{ flex: 1 }}><Field label={`Rango mínimo (${gl})`} value={low} onChangeText={setLow} keyboardType="decimal-pad" /></View>
           <View style={{ flex: 1 }}><Field label={`Rango máximo (${gl})`} value={high} onChangeText={setHigh} keyboardType="decimal-pad" /></View>
@@ -140,10 +142,10 @@ export default function Perfil() {
 
       <Card>
         <T bold size={18}>Insulina</T>
-        <Field label="Insulina rápida (nombre)" value={rapid} onChangeText={setRapid} placeholder="Ej.: Lispro" />
-        <Field label="Insulina basal (nombre)" value={basal} onChangeText={setBasal} placeholder="Ej.: Glargina" />
-        <Field label="Duración de la insulina activa (horas)" value={hours} onChangeText={setHours} keyboardType="decimal-pad" />
-        <T muted size={14}>Cómo baja la insulina activa</T>
+        <Field label="Insulina rápida (nombre)" help={HELP.rapidName} value={rapid} onChangeText={setRapid} placeholder="Ej.: Lispro" />
+        <Field label="Insulina basal (nombre)" help={HELP.basalName} value={basal} onChangeText={setBasal} placeholder="Ej.: Glargina" />
+        <Field label="Duración de la insulina activa (horas)" help={HELP.duration} value={hours} onChangeText={setHours} keyboardType="decimal-pad" />
+        <LabelWithHelp label="Cómo baja la insulina activa" help={HELP.model} />
         <Row wrap>
           <Chip label="Curva (con pico)" selected={model === 'exponential'} onPress={() => setModel('exponential')} />
           <Chip label="Lineal" selected={model === 'linear'} onPress={() => setModel('linear')} />
@@ -151,26 +153,37 @@ export default function Perfil() {
         {model === 'exponential' ? (
           <Field label="Pico de acción (minutos)" hint="75 es el habitual para análogos rápidos (lispro, aspart). Cambialo si tu médico te indicó otro." value={peak} onChangeText={setPeak} keyboardType="number-pad" />
         ) : null}
-        <T muted size={14}>Tu lapicera marca de a</T>
+        <LabelWithHelp label="Tu lapicera marca de a" help={HELP.pen} />
         <Row>
           <Chip label="0,5 unidad" selected={pen === 0.5} onPress={() => setPen(0.5)} />
           <Chip label="1 unidad" selected={pen === 1} onPress={() => setPen(1)} />
         </Row>
-        <Field label="Dosis máxima de un bolo (U)" hint="Tope de seguridad: la calculadora no deja confirmar más que esto." value={max} onChangeText={setMax} keyboardType="decimal-pad" />
+        <Field label="Dosis máxima de un bolo (U)" help={HELP.maxBolus} value={max} onChangeText={setMax} keyboardType="decimal-pad" />
       </Card>
 
       <Card>
         <T bold size={18}>Por franja horaria</T>
-        <T muted size={14}>Ratio: gramos de carbos que cubre 1 U. Sensibilidad: cuánto baja ({gl}) 1 U.</T>
+        <LabelWithHelp
+          label="Ratio: ¿cuántos gramos de carbos cubre 1 unidad?"
+          help={<>{RATIO_HELP.map((t) => <T key={t} size={15}>{t}</T>)}</>}
+        />
+        <RatioConverter />
+        <LabelWithHelp
+          label={`Sensibilidad: ¿cuánto te baja (${gl}) 1 unidad?`}
+          help={<>{SENSITIVITY_HELP(gl).map((t) => <T key={t} size={15}>{t}</T>)}</>}
+        />
+        <LabelWithHelp label="Desde: ¿a qué hora empieza cada comida?" help={HELP.start} />
         {ALL_SEGMENTS.map((label) => (
           <View key={label} style={{ gap: 6, paddingVertical: 6 }}>
-            <T bold>{SEGMENT_LABELS[label]}{label === 'colacion' ? ' (sin horario, se elige a mano)' : ''}</T>
+            {label === 'colacion'
+              ? <LabelWithHelp bold muted={false} size={16} label={`${SEGMENT_LABELS[label]} (sin horario)`} help={HELP.colacion} />
+              : <T bold>{SEGMENT_LABELS[label]}</T>}
             <Row>
               {label !== 'colacion' ? (
                 <View style={{ flex: 1 }}><Field label="Desde" value={segs[label].start} onChangeText={(t) => setSeg(label, { start: t })} placeholder="HH:MM" keyboardType="numbers-and-punctuation" /></View>
               ) : null}
-              <View style={{ flex: 1 }}><Field label="Ratio (g/U)" value={segs[label].icr} onChangeText={(t) => setSeg(label, { icr: t })} keyboardType="decimal-pad" /></View>
-              <View style={{ flex: 1 }}><Field label="Sensib." value={segs[label].isf} onChangeText={(t) => setSeg(label, { isf: t })} keyboardType="decimal-pad" /></View>
+              <View style={{ flex: 1 }}><Field label="Ratio (g por 1 U)" value={segs[label].icr} onChangeText={(t) => setSeg(label, { icr: t })} keyboardType="decimal-pad" /></View>
+              <View style={{ flex: 1 }}><Field label={`Sensib. (${gl} por 1 U)`} value={segs[label].isf} onChangeText={(t) => setSeg(label, { isf: t })} keyboardType="decimal-pad" /></View>
             </Row>
           </View>
         ))}
@@ -178,5 +191,36 @@ export default function Perfil() {
 
       <Button big title="Guardar" onPress={save} disabled={saving} />
     </Screen>
+  );
+}
+
+/** Cuenta para pasar "X unidades cada Y gramos" al ratio que pide la app. */
+function RatioConverter() {
+  const { settings } = useApp();
+  const [open, setOpen] = useState(false);
+  const [units, setUnits] = useState('');
+  const [grams, setGrams] = useState('');
+  const u = parseDecimal(units);
+  const g = parseDecimal(grams);
+  const icr = u !== null && g !== null ? icrFromUnitsAndGrams(u, g) : null;
+  if (!open) {
+    return <Button kind="secondary" title="Me lo dieron al revés: hacer la cuenta" onPress={() => setOpen(true)} />;
+  }
+  return (
+    <HelpBox>
+      <T bold>¿Qué te indicó tu médico?</T>
+      <Row>
+        <View style={{ flex: 1 }}><Field label="Unidades" value={units} onChangeText={setUnits} keyboardType="decimal-pad" placeholder="1,5" /></View>
+        <T>cada</T>
+        <View style={{ flex: 1 }}><Field label="Gramos de carbos" value={grams} onChangeText={setGrams} keyboardType="decimal-pad" placeholder={String(settings.gramsPerPortion)} /></View>
+      </Row>
+      <T muted size={13}>Si te lo dieron por porción, 1 porción = {settings.gramsPerPortion} g.</T>
+      {icr !== null ? (
+        <T bold size={18}>Tu ratio es {formatNumber(icr, 1)}: poné {formatNumber(icr, 1)} en el casillero "Ratio".</T>
+      ) : (
+        <T muted size={14}>Completá los dos números y te digo qué poner.</T>
+      )}
+      <Button kind="secondary" title="Cerrar" onPress={() => setOpen(false)} />
+    </HelpBox>
   );
 }
