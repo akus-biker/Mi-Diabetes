@@ -25,7 +25,15 @@ export default function Alimentos() {
 
   return (
     <Screen>
-      <Button title="+ Nuevo producto" onPress={() => router.push('/alimentos/nuevo')} />
+      <Button title="▮▯▮ Escanear código de barras" onPress={() => router.push('/alimentos/escanear')} />
+      <Row>
+        <View style={{ flex: 1 }}>
+          <Button kind="secondary" title="📷 Foto de etiqueta" onPress={() => router.push({ pathname: '/alimentos/nuevo', params: { foto: 'camara' } })} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Button kind="secondary" title="+ A mano" onPress={() => router.push('/alimentos/nuevo')} />
+        </View>
+      </Row>
       <Field value={query} onChangeText={setQuery} placeholder="Buscar" />
       {results.map((f) => {
         const carbs = settings.useNetCarbs ? f.carbsPer100g - (f.fiberPer100g ?? 0) : f.carbsPer100g;
@@ -41,6 +49,8 @@ export default function Alimentos() {
                 <Row gap={8}>
                   {f.source === 'user' ? <T size={12} color={p.primary}>Propio</T> : null}
                   {f.source === 'local_ar' ? <T size={12} muted>Aproximado</T> : null}
+                  {f.source === 'off' ? <T size={12} color={p.primary}>Open Food Facts</T> : null}
+                  {f.barcode ? <T size={12} muted>Con código</T> : null}
                   {isHighSugar(f.sugarsPer100g) ? <T size={12} color={p.warning}>Mucha azúcar</T> : null}
                   {f.giLevel === 'high' ? <T size={12} color={p.warning}>IG alto</T> : null}
                 </Row>

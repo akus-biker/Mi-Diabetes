@@ -45,6 +45,23 @@
           "icon": "./assets/android-icon-monochrome.png",
           "color": "#1565C0"
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Mi Diabetes usa la cámara para leer códigos de barras y etiquetas nutricionales.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Mi Diabetes usa la cámara para sacarle foto a la etiqueta nutricional.",
+          "photosPermission": "Mi Diabetes abre tus fotos solo para leer una etiqueta nutricional que elijas.",
+          "microphonePermission": false
+        }
       ]
     ]
   }
