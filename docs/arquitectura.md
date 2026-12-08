@@ -92,7 +92,8 @@ IOB             = insulina rápida todavía activa (ver 3.2)
 
 Pasos, en este orden:
 
-1. Se toman ICR y FSI de la **franja horaria** actual (desayuno, almuerzo, merienda, cena).
+1. Se toman ICR y FSI de la **franja horaria** actual (desayuno, almuerzo, merienda, cena,
+   noche). La **colación** no tiene horario fijo: se elige a mano y usa sus propios ICR/FSI.
 2. **Corrección positiva** (estás arriba del objetivo):
    `corrección neta = corrección − IOB`, sin bajar de 0. La IOB solo "come" la corrección,
    nunca la comida.
@@ -104,22 +105,23 @@ Pasos, en este orden:
      (el total no puede dar menos de 0). Se avisa: *"Estás por debajo del objetivo: se
      redujo el bolo."*
 4. `total sin redondear = bolo comida + corrección neta`, mínimo 0.
-5. **Redondeo** al incremento de tu lapicera (0,5 o 1 U). Propuesta: **hacia abajo** (ver
-   preguntas al final).
+5. **Redondeo** al incremento de tu lapicera (0,5 o 1 U), **al valor más cercano**
+   (decidido). Ej. con 0,5 U: 3,74 → 3,5 y 3,76 → 4. El tope del paso 6 se controla
+   **después** de redondear, así el redondeo hacia arriba nunca lo saltea.
 6. **Tope**: si el total redondeado supera la dosis máxima configurada, el botón
    "Registrar" queda **bloqueado** y se muestra el aviso. No se puede confirmar ese bolo
    desde la calculadora.
-7. **Hipoglucemia** (glucemia < umbral de hipo, por defecto 70): no se sugiere corrección,
-   se muestra primero tu mensaje de qué hacer (regla 15/15) y un aviso fuerte sobre el bolo
-   de comida.
+7. **Hipoglucemia** (glucemia < umbral de hipo, por defecto 70): **no se sugiere ningún
+   bolo** (decidido). Se muestra tu mensaje de qué hacer (regla 15/15), se agenda el control
+   a los 15 min y la calculadora vuelve a habilitarse recién con una **nueva medición**
+   por encima del umbral.
 8. Se muestra el **desglose completo** y se pide **confirmación manual**. Recién ahí se
    guarda la dosis.
 
-> **Sobre la fórmula de tu spec** (`total = comida + corrección − IOB`): es la misma idea,
+> **Decidido:** la IOB descuenta solo la corrección. **Sobre la fórmula de tu spec** (`total = comida + corrección − IOB`): es la misma idea,
 > pero aplicando la IOB solo contra la corrección. Así, si te pusiste insulina hace 1 h
 > para el almuerzo y ahora comés un postre, la IOB del almuerzo no te "descuenta" el postre,
-> que es el error más común de estas calculadoras. Si tu médico prefiere que la IOB reste
-> del total, es un cambio de una línea y queda configurable.
+> que es el error más común de estas calculadoras.
 
 Cada cálculo se guarda con **todos los valores que usó** (ICR, FSI, objetivo, IOB, avisos),
 para que vos o tu médico puedan ver después por qué la app sugirió eso.
@@ -177,7 +179,7 @@ Convenciones para todas las tablas:
 |---|---|---|
 | glucose_unit | TEXT | `mg_dl` / `mmol_l` (solo para mostrar) |
 | carb_unit | TEXT | `grams` / `portions` |
-| grams_per_portion | REAL | ej. 10 o 15 |
+| grams_per_portion | REAL | por defecto 15 |
 | use_net_carbs | INTEGER | 0/1: restar fibra |
 | hypo_threshold | INTEGER | por defecto 70 |
 | hyper_threshold | INTEGER | por defecto 250 |
@@ -209,8 +211,8 @@ Convenciones para todas las tablas:
 |---|---|---|
 | id | TEXT PK | |
 | profile_id | TEXT FK → therapy_profiles | |
-| label | TEXT | desayuno / almuerzo / merienda / cena / noche |
-| start_minute | INTEGER | minuto del día en que arranca (0–1439) |
+| label | TEXT | desayuno / almuerzo / merienda / cena / noche / colación |
+| start_minute | INTEGER | minuto del día en que arranca (0–1439); null para colación (sin horario) |
 | icr_g_per_u | REAL | gramos por unidad |
 | isf_mgdl_per_u | REAL | mg/dL que baja 1 unidad |
 
@@ -437,9 +439,10 @@ Mi-Diabetes/
 - Corrección positiva sin IOB; con IOB menor; con IOB mayor (debe dar 0 de corrección).
 - Corrección negativa sin IOB: resta, pero el total nunca < 0.
 - Corrección negativa con IOB: se ignora y avisa.
-- Glucemia en hipo: sin corrección + aviso.
+- Glucemia en hipo: no sugiere bolo; se habilita con una nueva medición sobre el umbral.
 - Franja horaria: elegir el ICR/FSI correcto en los bordes (ej. 10:59 vs 11:00) y pasando la medianoche.
-- Redondeo a 0,5 y a 1 U (ej. 3,74 → 3,5; 3,99 → 3,5 con 0,5).
+- Redondeo al más cercano a 0,5 y a 1 U (ej. 3,74 → 3,5; 3,75 → 4; 3,76 → 4 con 0,5), incluido el caso en que redondear hacia arriba pasa el tope.
+- Colación: usa sus propios ICR/FSI aunque sea a la hora de otra franja.
 - Tope: igual al máximo (permite) y apenas por encima (bloquea).
 - IOB lineal y exponencial: en t = 0, a mitad, al final y después de la duración; varias dosis superpuestas; basal no cuenta; dosis borradas no cuentan.
 - Entradas inválidas: ICR o FSI en 0 o negativos, carbos negativos, glucemia fuera de rango.
@@ -457,12 +460,17 @@ Expo Go no alcanza porque usamos módulos nativos. Para probar en tu celular:
 
 ---
 
-## 10. Preguntas para vos (antes del paso 2)
+## 10. Decisiones tomadas y pendientes
 
-1. **Redondeo del bolo**: propongo **hacia abajo** (es más seguro: 3,74 U → 3,5 U). ¿O preferís al más cercano?
-2. **IOB**: propongo que la IOB descuente **solo la corrección**, no la comida (sección 3.1). ¿Lo confirmás con tu médico?
-3. **Hipoglucemia**: con glucemia < 70, propongo mostrar igual el bolo de comida pero con aviso fuerte. ¿O preferís que no sugiera nada hasta que vuelvas a medir?
-4. **Porciones**: ¿una porción de carbos = 10 g o 15 g? (queda configurable, es solo el valor inicial).
-5. **Franjas horarias**: ¿te alcanzan desayuno, almuerzo, merienda y cena, o necesitás una "noche/colación"?
+Decidido por Leonel (8/12/2026):
+
+1. Redondeo del bolo: **al más cercano**.
+2. La IOB descuenta **solo la corrección**.
+3. Con glucemia < 70: **no se sugiere bolo** hasta una nueva medición.
+4. Porción de carbos: **15 g** (configurable).
+5. Franjas: desayuno, almuerzo, merienda, cena, **noche** y **colación**.
+
+Pendiente:
+
 6. **Uso personal o publicarla** en Play Store: cambia temas legales y de privacidad.
-7. **Cuenta de Expo**: para generarte el APK vas a necesitar una (gratis). ¿Te parece bien?
+7. **Cuenta de Expo** (gratis) para generar el APK.
