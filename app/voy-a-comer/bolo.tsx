@@ -13,7 +13,7 @@ import { mealFlow, useMealFlow } from '../../src/features/bolus/mealFlow';
 import { SitePicker } from '../../src/features/insulin/SitePicker';
 import { useSites } from '../../src/features/insulin/useSites';
 import { SEGMENT_LABELS, siteLabel } from '../../src/i18n/es';
-import { afterDoseSaved, afterGlucoseSaved } from '../../src/services/notifications/notifications';
+import { afterDoseSaved, afterGlucoseSaved, afterMealSaved } from '../../src/services/notifications/notifications';
 import { Banner, Button, Card, Field, Row, Screen, T } from '../../src/ui/components';
 import { confirmAsync, showError } from '../../src/ui/confirm';
 import { usePalette } from '../../src/ui/theme';
@@ -131,6 +131,7 @@ export default function Bolo() {
         await afterGlucoseSaved(db, { id: ids.glucoseId, ts, valueMgdl: g.valueMgdl }, settings.hypoThreshold);
       }
       if (ids.doseId) await afterDoseSaved(db, { id: ids.doseId, ts, kind: 'rapid' });
+      await afterMealSaved(db);
       bumpData();
       mealFlow.reset();
       router.dismissTo('/');

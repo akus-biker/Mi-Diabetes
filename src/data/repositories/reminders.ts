@@ -1,13 +1,16 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import {
-  validateBasalReminder, validateFollowUps, type BasalReminder, type FollowUpSettings,
+  validateBasalReminder, validateFollowUps, validateNoGlucose,
+  type BasalReminder, type FollowUpSettings, type NoGlucoseSettings, type PreMealReminder,
 } from '../../domain';
 import { newId, ValidationError } from './common';
 
 /**
  * Tabla `reminders`:
  * - type 'basal': time_of_day_min + days_mask; offset_min = segundo aviso si no la registraste (o null).
+ * - type 'pre_meal': time_of_day_min + days_mask (sin segundo aviso).
  * - type 'post_bolus' / 'hypo_recheck': una fila cada uno; offset_min = minutos después.
+ * - type 'no_glucose': una fila; hours_without_log = horas sin medir para avisar.
  */
 interface Row {
   id: string;
@@ -16,6 +19,7 @@ interface Row {
   time_of_day_min: number | null;
   days_mask: number;
   offset_min: number | null;
+  hours_without_log: number | null;
 }
 
 export async function listBasalReminders(db: SQLiteDatabase): Promise<BasalReminder[]> {
@@ -95,4 +99,65 @@ export async function saveFollowUpSettings(db: SQLiteDatabase, s: FollowUpSettin
       }
     }
   });
+}
+
+export async function listPreMealReminders(db: SQLiteDatabase): Promise<PreMealReminder[]> {
+  const rows = await db.getAllAsync<Row>(
+    "SELECT * FROM reminders WHERE type = 'pre_meal' ORDER BY time_of_day_min",
+  );
+  return rows.map((r) => ({
+    id: r.id, enabled: r.enabled === 1, timeOfDayMin: r.time_of_day_min ?? 0, daysMask: r.days_mask,
+  }));
+}
+
+/** Crea (sin id) o actualiza (con id) un recordatorio "antes de comer". Devuelve el id. */
+export async function savePreMealReminder(
+  db: SQLiteDatabase,
+  r: Omit<PreMealReminder, 'id'> & { id?: string },
+): Promise<string> {
+  const err = validateBasalReminder({ ...r, nagAfterMin: null });
+  if (err) throw new ValidationError(err);
+  const now = Date.now();
+  if (r.id) {
+    await db.runAsync(
+      `UPDATE reminders SET enabled = ?, time_of_day_min = ?, days_mask = ?, updated_at = ?
+       WHERE id = ? AND type = 'pre_meal'`,
+      r.enabled ? 1 : 0, r.timeOfDayMin, r.daysMask, now, r.id,
+    );
+    return r.id;
+  }
+  const id = newId();
+  await db.runAsync(
+    `INSERT INTO reminders (id, type, enabled, time_of_day_min, days_mask, created_at, updated_at)
+     VALUES (?, 'pre_meal', ?, ?, ?, ?, ?)`,
+    id, r.enabled ? 1 : 0, r.timeOfDayMin, r.daysMask, now, now,
+  );
+  return id;
+}
+
+export async function deletePreMealReminder(db: SQLiteDatabase, id: string) {
+  await db.runAsync("DELETE FROM reminders WHERE id = ? AND type = 'pre_meal'", id);
+}
+
+/** Aviso "hace X horas que no medís". Si nunca se configuró: activado, 6 horas. */
+export async function getNoGlucoseSettings(db: SQLiteDatabase): Promise<NoGlucoseSettings> {
+  const r = await db.getFirstAsync<Row>("SELECT * FROM reminders WHERE type = 'no_glucose'");
+  return { enabled: r ? r.enabled === 1 : true, hours: r?.hours_without_log ?? 6 };
+}
+
+export async function saveNoGlucoseSettings(db: SQLiteDatabase, s: NoGlucoseSettings) {
+  const err = validateNoGlucose(s);
+  if (err) throw new ValidationError(err);
+  const now = Date.now();
+  const r = await db.runAsync(
+    "UPDATE reminders SET enabled = ?, hours_without_log = ?, updated_at = ? WHERE type = 'no_glucose'",
+    s.enabled ? 1 : 0, s.hours, now,
+  );
+  if (r.changes === 0) {
+    await db.runAsync(
+      `INSERT INTO reminders (id, type, enabled, hours_without_log, created_at, updated_at)
+       VALUES (?, 'no_glucose', ?, ?, ?, ?)`,
+      newId(), s.enabled ? 1 : 0, s.hours, now, now,
+    );
+  }
 }
