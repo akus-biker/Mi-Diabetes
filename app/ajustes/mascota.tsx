@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert } from 'react-native';
 import { formatHHMM, MASCOT_DESCRIPTIONS, MASCOT_NAMES, type GreetingSettings, type MascotKind } from '../../src/domain';
 import { getGreetingSettings, saveGreetingSettings } from '../../src/data/repositories/reminders';
 import { saveMascotSettings, type MascotSettings } from '../../src/data/repositories/settings';
@@ -112,10 +112,8 @@ export default function MascotaAjustes() {
               <Chip label={`De ${MASCOT_NAMES[m.kind]}`} selected={m.sound} onPress={() => update({ sound: true })} />
               <Chip label="Del celular" selected={!m.sound} onPress={() => update({ sound: false })} />
             </Row>
-            <Row gap={8}>
-              <View style={{ flex: 1 }}><Button kind="secondary" icon="bell-ring-outline" title="Probar" onPress={() => test('reminder')} /></View>
-              <View style={{ flex: 1 }}><Button kind="secondary" icon="alert-outline" title="Probar alerta" onPress={() => test('alert')} /></View>
-            </Row>
+            <Button kind="secondary" icon="bell-ring-outline" title="Probar recordatorio" onPress={() => test('reminder')} />
+            <Button kind="secondary" icon="alert-outline" title="Probar alerta de hipo" onPress={() => test('alert')} />
           </Card>
 
           {greeting ? (

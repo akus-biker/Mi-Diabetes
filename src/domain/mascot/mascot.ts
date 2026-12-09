@@ -14,7 +14,7 @@ export const MASCOT_NAMES: Record<MascotKind, string> = { gota: 'Gota', pluma: '
 export const MASCOT_DESCRIPTIONS: Record<MascotKind, string> = {
   gota: 'Gotita de sangre',
   pluma: 'Lapicera de insulina',
-  medi: 'Glucómetro con carita',
+  medi: 'Glucómetro',
 };
 
 /**
