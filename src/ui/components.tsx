@@ -112,7 +112,7 @@ export function Chip({ label, selected, onPress }: { label: string; selected?: b
       scaleTo={0.92}
       style={[
         styles.chip,
-        { borderColor: selected ? p.primary : p.card, backgroundColor: selected ? p.primary : p.card },
+        { borderColor: selected ? p.primary : p.border, backgroundColor: selected ? p.primary : p.card },
       ]}
     >
       <Text style={{ color: selected ? p.primaryText : p.text, fontSize: 16, fontFamily: FONT, fontWeight: selected ? '600' : '400' }}>{label}</Text>

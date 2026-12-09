@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { FOODS_AR } from '../seed/foodsAr';
+import { FOODS_AR_2 } from '../seed/foodsAr2';
 import { newId } from '../repositories/common';
 
 /**
@@ -215,6 +216,20 @@ const MIGRATIONS: ((db: SQLiteDatabase) => Promise<void>)[] = [
        VALUES (?, 'post_bolus', 1, 120, ?, ?), (?, 'hypo_recheck', 1, 15, ?, ?)`,
       newId(), now, now, newId(), now, now,
     );
+  },
+
+  // v3: más comidas argentinas en la base local. OR IGNORE por si alguna ya existe.
+  async (db) => {
+    const now = Date.now();
+    for (const f of FOODS_AR_2) {
+      await db.runAsync(
+        `INSERT OR IGNORE INTO foods (id, source, name, carbs_per_100g, sugars_per_100g, fiber_per_100g,
+           serving_g, serving_label, gi_level, created_at, updated_at)
+         VALUES (?, 'local_ar', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        f.id, f.name, f.carbsPer100g, f.sugarsPer100g, f.fiberPer100g, f.servingG, f.servingLabel,
+        f.giLevel, now, now,
+      );
+    }
   },
 ];
 
