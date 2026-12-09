@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import {
-  validateBasalReminder, validateFollowUps, validateNoGlucose,
+  DEFAULT_GREETING, validateBasalReminder, validateFollowUps, validateNoGlucose,
+  type GreetingSettings,
   type BasalReminder, type FollowUpSettings, type NoGlucoseSettings, type PreMealReminder,
 } from '../../domain';
 import { newId, ValidationError } from './common';
@@ -11,6 +12,7 @@ import { newId, ValidationError } from './common';
  * - type 'pre_meal': time_of_day_min + days_mask (sin segundo aviso).
  * - type 'post_bolus' / 'hypo_recheck': una fila cada uno; offset_min = minutos después.
  * - type 'no_glucose': una fila; hours_without_log = horas sin medir para avisar.
+ * - type 'greeting': una fila; time_of_day_min = hora del saludo diario de la mascota.
  */
 interface Row {
   id: string;
@@ -158,6 +160,31 @@ export async function saveNoGlucoseSettings(db: SQLiteDatabase, s: NoGlucoseSett
       `INSERT INTO reminders (id, type, enabled, hours_without_log, created_at, updated_at)
        VALUES (?, 'no_glucose', ?, ?, ?, ?)`,
       newId(), s.enabled ? 1 : 0, s.hours, now, now,
+    );
+  }
+}
+
+/** Saludo diario de la mascota. Si nunca se configuró: activado, 8:30. */
+export async function getGreetingSettings(db: SQLiteDatabase): Promise<GreetingSettings> {
+  const r = await db.getFirstAsync<Row>("SELECT * FROM reminders WHERE type = 'greeting'");
+  if (!r) return { ...DEFAULT_GREETING };
+  return { enabled: r.enabled === 1, timeOfDayMin: r.time_of_day_min ?? DEFAULT_GREETING.timeOfDayMin };
+}
+
+export async function saveGreetingSettings(db: SQLiteDatabase, s: GreetingSettings) {
+  if (!(Number.isInteger(s.timeOfDayMin) && s.timeOfDayMin >= 0 && s.timeOfDayMin < 1440)) {
+    throw new ValidationError('Horario inválido');
+  }
+  const now = Date.now();
+  const r = await db.runAsync(
+    "UPDATE reminders SET enabled = ?, time_of_day_min = ?, updated_at = ? WHERE type = 'greeting'",
+    s.enabled ? 1 : 0, s.timeOfDayMin, now,
+  );
+  if (r.changes === 0) {
+    await db.runAsync(
+      `INSERT INTO reminders (id, type, enabled, time_of_day_min, created_at, updated_at)
+       VALUES (?, 'greeting', ?, ?, ?, ?)`,
+      newId(), s.enabled ? 1 : 0, s.timeOfDayMin, now, now,
     );
   }
 }

@@ -3,6 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { HeroCard } from '../src/features/home/HeroCard';
+import { MascotCard } from '../src/features/mascot/MascotCard';
 import { hoursWithoutGlucose, type NoGlucoseSettings } from '../src/domain';
 import { getLatestGlucose, listGlucoseSince, type GlucoseReading } from '../src/data/repositories/glucose';
 import { listRecentHistory, type HistoryEntry } from '../src/data/repositories/meals';
@@ -23,6 +24,7 @@ export default function Home() {
   const iob = useIob();
   const [last, setLast] = useState<GlucoseReading | null>(null);
   const [today, setToday] = useState<GlucoseReading[]>([]);
+  const [recent, setRecent] = useState<GlucoseReading[]>([]);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [noGlucose, setNoGlucose] = useState<NoGlucoseSettings | null>(null);
   const ready = !!settings.disclaimerAcceptedAt && !!profile;
@@ -38,11 +40,14 @@ export default function Home() {
       const midnight = new Date();
       midnight.setHours(0, 0, 0, 0);
       Promise.all([
-        getLatestGlucose(db), listRecentHistory(db, 8), getNoGlucoseSettings(db), listGlucoseSince(db, midnight.getTime()),
-      ]).then(([g, h, ng, td]) => {
+        getLatestGlucose(db), listRecentHistory(db, 8), getNoGlucoseSettings(db),
+        // 30 días: para la racha de días midiéndote que festeja la mascota.
+        listGlucoseSince(db, midnight.getTime() - 30 * 24 * 3600_000),
+      ]).then(([g, h, ng, month]) => {
         if (!alive) return;
         setLast(g);
-        setToday(td);
+        setRecent(month);
+        setToday(month.filter((r) => r.ts >= midnight.getTime()));
         setHistory(h);
         setNoGlucose(ng);
       });
@@ -91,6 +96,21 @@ export default function Home() {
           />
         </PressScale>
       </FadeIn>
+
+      {settings.mascot.enabled ? (
+        <FadeIn index={i++}>
+          <MascotCard
+            kind={settings.mascot.kind}
+            last={last}
+            recent={recent}
+            unit={settings.glucoseUnit}
+            hypo={settings.hypoThreshold}
+            hyper={settings.hyperThreshold}
+            low={profile.rangeLowMgdl}
+            high={profile.rangeHighMgdl}
+          />
+        </FadeIn>
+      ) : null}
 
       {isHypo ? (
         <Banner kind="danger">

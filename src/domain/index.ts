@@ -15,3 +15,4 @@ export * from './stats/periods';
 export * from './foods/barcode';
 export * from './foods/openFoodFacts';
 export * from './foods/nutritionLabel';
+export * from './mascot/mascot';

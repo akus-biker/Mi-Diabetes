@@ -1,14 +1,20 @@
 import { migrate } from '../../data/db/migrations';
 import { openTestDb } from '../../data/__tests__/nodeSqliteAdapter';
 import { addInsulinDose } from '../../data/repositories/insulin';
-import { saveBasalReminder, savePreMealReminder } from '../../data/repositories/reminders';
+import { saveBasalReminder, saveGreetingSettings, savePreMealReminder } from '../../data/repositories/reminders';
 import { addGlucoseReading } from '../../data/repositories/glucose';
-import { afterDoseSaved, afterGlucoseSaved, afterMealSaved, afterRecordChanged, syncBasalReminders, syncScheduledReminders } from './notifications';
+import {
+  afterDoseSaved, afterGlucoseSaved, afterMealSaved, afterRecordChanged, setMascotForNotifications, syncBasalReminders,
+  syncScheduledReminders,
+} from './notifications';
 
 jest.mock('expo-crypto', () => ({ randomUUID: () => require('crypto').randomUUID() }));
 
 // Celular de mentira: guarda en memoria lo que se agenda.
-const mockScheduled = new Map<string, { content: { data: Record<string, unknown> }; trigger: { date: number; delivery?: string } }>();
+const mockScheduled = new Map<string, {
+  content: { title: string; sound: string; data: Record<string, unknown> };
+  trigger: { date: number; delivery?: string; channelId?: string };
+}>();
 let mockGranted = true;
 jest.mock('expo-notifications', () => ({
   SchedulableTriggerInputTypes: { DATE: 'date', TIME_INTERVAL: 'timeInterval' },
@@ -34,6 +40,8 @@ async function setup() {
   mockGranted = true;
   const db = openTestDb();
   await migrate(db);
+  // El saludo diario de la mascota se prueba aparte (acá solo molestaría en las cuentas).
+  await saveGreetingSettings(db, { enabled: false, timeOfDayMin: 510 });
   return db;
 }
 
@@ -129,5 +137,44 @@ describe('avisos nuevos: antes de comer y horas sin medir', () => {
     expect(mockScheduled.has('post_bolus:d1')).toBe(true);
     await afterRecordChanged(db, { kind: 'dose', id: 'd1', deleted: true });
     expect(mockScheduled.has('post_bolus:d1')).toBe(false);
+  });
+});
+
+describe('mascota en los recordatorios', () => {
+  afterEach(() => setMascotForNotifications({ enabled: true, kind: 'gota', sound: true }));
+
+  it('firma el título, usa su sonido y la alerta de hipo tiene su canal insistente', async () => {
+    const db = await setup();
+    setMascotForNotifications({ enabled: true, kind: 'medi', sound: true });
+    await afterGlucoseSaved(db, { id: 'g1', ts: Date.now(), valueMgdl: 55 }, 70);
+    const n = mockScheduled.get('hypo_recheck:g1')!;
+    expect(n.content.title).toBe('⚠️ Medi: volvé a medir');
+    expect(n.trigger.channelId).toBe('mascota_alerta');
+    expect(n.content.sound).toBe('mascota_alerta.wav');
+    expect(n.trigger.delivery).toBe('alarmClock');
+  });
+
+  it('con "sonido del celular" o la mascota apagada usa el canal de siempre', async () => {
+    const db = await setup();
+    setMascotForNotifications({ enabled: true, kind: 'gota', sound: false });
+    await afterDoseSaved(db, { id: 'd1', ts: Date.now(), kind: 'rapid' });
+    expect(mockScheduled.get('post_bolus:d1')!.trigger.channelId).toBe('recordatorios');
+    expect(mockScheduled.get('post_bolus:d1')!.content.title).toBe('Gota: ¿medimos cómo vas?');
+    setMascotForNotifications({ enabled: false, kind: 'gota', sound: true });
+    await afterDoseSaved(db, { id: 'd2', ts: Date.now(), kind: 'rapid' });
+    expect(mockScheduled.get('post_bolus:d2')!.content.title).toBe('🩸 Control después del bolo');
+  });
+
+  it('agenda el saludo diario solo con la mascota activada', async () => {
+    const db = await setup();
+    await saveGreetingSettings(db, { enabled: true, timeOfDayMin: 510 });
+    setMascotForNotifications({ enabled: true, kind: 'pluma', sound: true });
+    await syncScheduledReminders(db);
+    const greetings = [...mockScheduled.values()].filter((v) => v.content.data.kind === 'greeting');
+    expect(greetings.length).toBeGreaterThanOrEqual(14);
+    expect(greetings[0].content.title).toBe('Pluma te saluda');
+    setMascotForNotifications({ enabled: false, kind: 'pluma', sound: true });
+    await syncScheduledReminders(db);
+    expect([...mockScheduled.values()].some((v) => v.content.data.kind === 'greeting')).toBe(false);
   });
 });

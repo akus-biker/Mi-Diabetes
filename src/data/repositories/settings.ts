@@ -1,5 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { DEFAULT_AREAS, ZONE_AREAS, type CarbUnit, type GlucoseUnit, type InsulinKind, type ZoneArea } from '../../domain';
+import { DEFAULT_AREAS, MASCOT_NAMES, ZONE_AREAS, type CarbUnit, type MascotKind, type GlucoseUnit, type InsulinKind, type ZoneArea } from '../../domain';
 
 export interface AppSettings {
   glucoseUnit: GlucoseUnit;
@@ -13,6 +13,14 @@ export interface AppSettings {
   disclaimerAcceptedAt: number | null;
   /** Zonas del cuerpo que usás para cada insulina (la rotación sugiere solo entre esas). */
   zoneAreas: Record<InsulinKind, ZoneArea[]>;
+  mascot: MascotSettings;
+}
+
+export interface MascotSettings {
+  enabled: boolean;
+  kind: MascotKind;
+  /** true = los recordatorios suenan con el sonido de la mascota; false = sonido del celular. */
+  sound: boolean;
 }
 
 interface Row {
@@ -27,6 +35,9 @@ interface Row {
   disclaimer_accepted_at: number | null;
   rapid_zones: string | null;
   basal_zones: string | null;
+  mascot_enabled?: number;
+  mascot_kind?: string;
+  mascot_sound?: number;
 }
 
 function parseAreas(json: string | null, fallback: ZoneArea[]): ZoneArea[] {
@@ -56,10 +67,15 @@ export async function getSettings(db: SQLiteDatabase): Promise<AppSettings> {
       rapid: parseAreas(r.rapid_zones, DEFAULT_AREAS.rapid),
       basal: parseAreas(r.basal_zones, DEFAULT_AREAS.basal),
     },
+    mascot: {
+      enabled: r.mascot_enabled !== 0,
+      kind: r.mascot_kind && r.mascot_kind in MASCOT_NAMES ? (r.mascot_kind as MascotKind) : 'gota',
+      sound: r.mascot_sound !== 0,
+    },
   };
 }
 
-export async function saveSettings(db: SQLiteDatabase, s: Omit<AppSettings, 'disclaimerAcceptedAt' | 'zoneAreas'>) {
+export async function saveSettings(db: SQLiteDatabase, s: Omit<AppSettings, 'disclaimerAcceptedAt' | 'zoneAreas' | 'mascot'>) {
   if (!(s.gramsPerPortion > 0 && s.gramsPerPortion <= 50)) throw new Error('Gramos por porción inválidos');
   if (!(s.hypoThreshold >= 50 && s.hypoThreshold <= 90)) throw new Error('El umbral de hipo tiene que estar entre 50 y 90');
   if (!(s.hyperThreshold >= 160 && s.hyperThreshold <= 400)) throw new Error('El umbral de hiper tiene que estar entre 160 y 400');
@@ -83,5 +99,13 @@ export async function saveZoneAreas(db: SQLiteDatabase, areas: Record<InsulinKin
   await db.runAsync(
     'UPDATE app_settings SET rapid_zones = ?, basal_zones = ? WHERE id = 1',
     JSON.stringify(areas.rapid), JSON.stringify(areas.basal),
+  );
+}
+
+export async function saveMascotSettings(db: SQLiteDatabase, m: MascotSettings) {
+  if (!(m.kind in MASCOT_NAMES)) throw new Error('Mascota desconocida');
+  await db.runAsync(
+    'UPDATE app_settings SET mascot_enabled = ?, mascot_kind = ?, mascot_sound = ? WHERE id = 1',
+    m.enabled ? 1 : 0, m.kind, m.sound ? 1 : 0,
   );
 }
