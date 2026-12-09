@@ -38,7 +38,7 @@ function Navigator() {
           headerStyle: { backgroundColor: p.header },
           headerTintColor: p.headerText,
           headerShadowVisible: false,
-          animation: 'none',
+          animation: 'ios_from_right',
         }}
       >
         <Stack.Screen name="index" options={{ title: 'Mi Diabetes', headerTitleStyle: { fontSize: 24, fontFamily: FONT, fontWeight: '800' } }} />
