@@ -7,7 +7,7 @@ import { useApp } from '../app/AppContext';
 import { describeEntry, editHref, entryIcon } from './describe';
 
 /** Línea del historial con su ícono; en las glucemias el ícono toma el color del estado. */
-export function EntryRow({ h }: { h: HistoryEntry }) {
+export function EntryRow({ h, grouped, first }: { h: HistoryEntry; grouped?: boolean; first?: boolean }) {
   const { settings, profile } = useApp();
   const p = usePalette();
   const color = h.kind === 'glucose' && profile
@@ -20,6 +20,8 @@ export function EntryRow({ h }: { h: HistoryEntry }) {
       icon={entryIcon(h)}
       iconColor={color}
       onPress={() => router.push(editHref(h))}
+      grouped={grouped}
+      first={first}
     />
   );
 }
