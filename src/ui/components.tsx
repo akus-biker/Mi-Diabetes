@@ -5,7 +5,8 @@ import {
 } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { FONT, RADIUS, usePalette } from './theme';
+import { PressScale } from './motion';
+import { cardShadow, FONT, RADIUS, usePalette, type Palette } from './theme';
 
 export type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 
@@ -25,11 +26,11 @@ export function IconBadge({ name, color, size = 40 }: { name: IconName; color?: 
   );
 }
 
-export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
+export function Screen({ children, scroll = true, top }: { children: ReactNode; scroll?: boolean; top?: boolean }) {
   const p = usePalette();
   const body = <View style={styles.inner}>{children}</View>;
   return (
-    <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: p.bg }}>
+    <SafeAreaView edges={top ? ['top', 'bottom', 'left', 'right'] : ['bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: p.bg }}>
       {scroll ? (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 32 }}>
           {body}
@@ -44,7 +45,7 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const p = usePalette();
   return (
-    <View style={[styles.card, { backgroundColor: p.card, borderColor: p.border }, style]}>{children}</View>
+    <View style={[styles.card, { backgroundColor: p.card }, cardShadow(p), style]}>{children}</View>
   );
 }
 
@@ -78,40 +79,44 @@ export function Button({
   const bg = kind === 'primary' ? p.primary : kind === 'danger' ? p.danger : p.card;
   const fg = kind === 'secondary' ? p.text : p.primaryText;
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
+      haptic={big ? 'medium' : 'light'}
+      style={[
         styles.button,
         big && styles.buttonBig,
-        { backgroundColor: bg, borderColor: kind === 'secondary' ? p.border : bg, opacity: disabled ? 0.4 : pressed ? 0.8 : 1 },
+        { backgroundColor: bg, borderColor: bg, opacity: disabled ? 0.4 : 1 },
+        kind === 'secondary' ? cardShadow(p) : big ? cardShadow(p, true) : null,
       ]}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         {icon ? <Icon name={icon} size={big ? 28 : 22} color={kind === 'secondary' ? p.primary : fg} /> : null}
         <Text style={{ color: fg, fontSize: big ? 22 : 17, fontWeight: '700', fontFamily: FONT, textAlign: 'center', flexShrink: 1 }}>{title}</Text>
       </View>
-    </Pressable>
+    </PressScale>
   );
 }
 
 export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress: () => void }) {
   const p = usePalette();
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
+      haptic="light"
+      scaleTo={0.92}
       style={[
         styles.chip,
         { borderColor: selected ? p.primary : p.border, backgroundColor: selected ? p.primary : p.card },
       ]}
     >
       <Text style={{ color: selected ? p.primaryText : p.text, fontSize: 16, fontFamily: FONT, fontWeight: selected ? '600' : '400' }}>{label}</Text>
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -202,19 +207,19 @@ export function Banner({ kind, children }: { kind: 'danger' | 'warning' | 'info'
 
 const styles = StyleSheet.create({
   inner: { padding: 16, gap: 14 },
-  card: { borderRadius: RADIUS, borderWidth: 1, padding: 14, gap: 8 },
+  card: { borderRadius: RADIUS, padding: 16, gap: 8 },
   button: {
-    minHeight: 52, borderRadius: RADIUS - 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center',
+    minHeight: 52, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: 16,
   },
   buttonBig: { minHeight: 72, borderRadius: RADIUS },
   chip: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 9, minHeight: 40 },
-  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 18, minHeight: 48 },
+  input: { borderWidth: 1.5, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, fontSize: 18, minHeight: 48 },
   inputBig: { fontSize: 44, fontWeight: '700', textAlign: 'center', minHeight: 84 },
   helpBtn: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   helpBox: { borderLeftWidth: 4, borderRadius: 10, padding: 10, gap: 6 },
-  banner: { borderLeftWidth: 5, borderRadius: 12, padding: 12, gap: 6 },
-  tile: { flex: 1, borderRadius: RADIUS, borderWidth: 1, padding: 14, gap: 10, minHeight: 96, justifyContent: 'center' },
+  banner: { borderLeftWidth: 4, borderRadius: 18, padding: 14, gap: 6 },
+  tile: { borderRadius: RADIUS, padding: 14, gap: 12, minHeight: 72, flexDirection: 'row', alignItems: 'center' },
 });
 
 /** Título de tarjeta con ícono a la izquierda. */
@@ -227,54 +232,77 @@ export function CardTitle({ icon, children, color }: { icon: IconName; children:
   );
 }
 
-/** Una línea del historial que se puede tocar para editarla. El ícono marca el tipo y su color el estado. */
-export function HistoryRow({ time, text, onPress, icon, iconColor }: {
-  time: string; text: string; onPress: () => void; icon?: IconName; iconColor?: string;
+/**
+ * Una línea del historial que se puede tocar para editarla. El ícono marca el tipo y su color el estado.
+ * Con `grouped` va sin tarjeta propia (varias líneas dentro de una misma tarjeta, separadas por una línea fina).
+ */
+export function HistoryRow({ time, text, onPress, icon, iconColor, grouped, first }: {
+  time: string; text: string; onPress: () => void; icon?: IconName; iconColor?: string; grouped?: boolean; first?: boolean;
 }) {
   const p = usePalette();
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       accessibilityHint="Abre el registro para corregirlo o borrarlo"
       onPress={onPress}
-      style={({ pressed }) => [styles.card, { backgroundColor: p.card, borderColor: p.border, paddingVertical: 12, opacity: pressed ? 0.7 : 1 }]}
+      scaleTo={0.98}
+      style={grouped
+        ? { paddingVertical: 12, borderTopWidth: first ? 0 : StyleSheet.hairlineWidth, borderTopColor: p.border }
+        : [styles.card, { backgroundColor: p.card, paddingVertical: 12 }, cardShadow(p)]}
     >
-      <Row gap={10}>
+      <Row gap={12}>
         {icon ? <IconBadge name={icon} color={iconColor} size={36} /> : null}
-        <T muted size={14}>{time}</T>
-        <View style={{ flex: 1 }}><T>{text}</T></View>
-        <Icon name="chevron-right" size={22} color={p.muted} />
+        <View style={{ flex: 1 }}><T size={15}>{text}</T></View>
+        <T muted size={13}>{time}</T>
+        <Icon name="chevron-right" size={20} color={p.muted} />
       </Row>
-    </Pressable>
+    </PressScale>
   );
 }
 
-/** Botón tipo mosaico con ícono arriba y texto abajo (inicio). */
-export function Tile({ title, icon, iconColor, onPress }: { title: string; icon: IconName; iconColor?: string; onPress: () => void }) {
-  const p = usePalette();
+/** Ícono dentro de un cuadrado redondeado de color (estilo Suave). */
+export function IconSquircle({ name, color, bg, size = 42 }: { name: IconName; color: string; bg: string; size?: number }) {
   return (
-    <Pressable
+    <View style={{ width: size, height: size, borderRadius: size * 0.33, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+      <MaterialCommunityIcons name={name} size={size * 0.52} color={color} />
+    </View>
+  );
+}
+
+/** Botón tipo mosaico con su ícono de color y el texto al lado (inicio). */
+export function Tile({ title, icon, accent, onPress }: {
+  title: string; icon: IconName; accent?: keyof Palette['accents']; onPress: () => void;
+}) {
+  const p = usePalette();
+  const [fg, bg] = accent ? p.accents[accent] : [p.primary, p.soft];
+  return (
+    <PressScale
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.tile, { backgroundColor: p.card, borderColor: p.border, opacity: pressed ? 0.75 : 1 }]}
+      haptic="light"
+      outerStyle={{ flex: 1 }}
+      style={[styles.tile, { backgroundColor: p.card }, cardShadow(p)]}
     >
-      <Icon name={icon} size={30} color={iconColor} />
-      <T bold size={18}>{title}</T>
-    </Pressable>
+      <IconSquircle name={icon} color={fg} bg={bg} />
+      <View style={{ flex: 1 }}><T bold size={16}>{title}</T></View>
+    </PressScale>
   );
 }
 
 /** Acceso chico con ícono y etiqueta, para una fila de atajos. */
 export function Shortcut({ title, icon, onPress }: { title: string; icon: IconName; onPress: () => void }) {
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       onPress={onPress}
       hitSlop={4}
-      style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 4, opacity: pressed ? 0.6 : 1 })}
+      haptic="light"
+      scaleTo={0.9}
+      outerStyle={{ flex: 1 }}
+      style={{ alignItems: 'center', gap: 6, paddingVertical: 4 }}
     >
       <IconBadge name={icon} size={46} />
       <T size={13} center>{title}</T>
-    </Pressable>
+    </PressScale>
   );
 }

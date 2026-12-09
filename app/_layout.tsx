@@ -30,18 +30,18 @@ function Navigator() {
     <ThemeProvider
       value={{ ...base, colors: { ...base.colors, background: p.bg, card: p.card, text: p.text, primary: p.primary, border: p.border } }}
     >
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       <NotificationBridge />
       <Stack
         screenOptions={{
           headerTitleStyle: { fontSize: 20, fontFamily: FONT, fontWeight: '700' },
-          headerStyle: { backgroundColor: p.header },
-          headerTintColor: p.headerText,
+          headerStyle: { backgroundColor: p.bg },
+          headerTintColor: p.text,
           headerShadowVisible: false,
-          animation: 'none',
+          animation: 'ios_from_right',
         }}
       >
-        <Stack.Screen name="index" options={{ title: 'Mi Diabetes', headerTitleStyle: { fontSize: 24, fontFamily: FONT, fontWeight: '800' } }} />
+        <Stack.Screen name="index" options={{ title: 'Mi Diabetes', headerShown: false }} />
         <Stack.Screen name="bienvenida" options={{ title: 'Antes de empezar', headerBackVisible: false }} />
         <Stack.Screen name="glucemia/nueva" options={{ title: 'Nueva glucemia' }} />
         <Stack.Screen name="voy-a-comer/carbos" options={{ title: '1 · ¿Qué vas a comer?' }} />

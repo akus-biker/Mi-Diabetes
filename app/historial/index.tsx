@@ -1,12 +1,12 @@
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { View } from 'react-native';
 import { listRecentHistory, type HistoryEntry } from '../../src/data/repositories/meals';
 import { useApp } from '../../src/features/app/AppContext';
 import { EntryRow } from '../../src/features/history/EntryRow';
 import { dayLabel } from '../../src/features/history/time';
 import { Button, Screen, T } from '../../src/ui/components';
+import { FadeIn } from '../../src/ui/motion';
 
 const PAGE = 50;
 
@@ -44,15 +44,15 @@ export default function Historial() {
     <Screen>
       <T muted size={14}>Tocá un registro para corregirlo o borrarlo.</T>
       {items.length === 0 ? <T muted>Todavía no hay registros.</T> : null}
-      {items.map((h) => {
+      {items.map((h, n) => {
         const day = dayLabel(h.ts);
         const header = day !== lastDay ? day : null;
         lastDay = day;
         return (
-          <View key={`${h.kind}-${h.id}`} style={{ gap: 8 }}>
+          <FadeIn key={`${h.kind}-${h.id}`} index={n % PAGE} style={{ gap: 8 }}>
             {header ? <T bold size={18}>{header}</T> : null}
             <EntryRow h={h} />
-          </View>
+          </FadeIn>
         );
       })}
       {more && items.length > 0 ? <Button kind="secondary" title="Ver más" onPress={loadMore} /> : null}

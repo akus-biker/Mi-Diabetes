@@ -1,5 +1,5 @@
 import { calculateBolus, suggestSite } from '../../domain';
-import { migrate } from '../db/migrations';
+import { migrate, SCHEMA_VERSION } from '../db/migrations';
 import { addInsulinDose, listBasalTimesSince, listDosesSince, listSiteHistory } from '../repositories/insulin';
 import { listRecentHistory, registerMealWithBolus } from '../repositories/meals';
 import { saveProfile } from '../repositories/profile';
@@ -25,7 +25,7 @@ describe('paso 3: migración', () => {
     expect(await getFollowUpSettings(db)).toEqual({ postBolusEnabled: true, postBolusMin: 120, hypoEnabled: true, hypoMin: 15 });
     expect(await listBasalReminders(db)).toEqual([]);
     const v = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-    expect(v?.user_version).toBe(2);
+    expect(v?.user_version).toBe(SCHEMA_VERSION);
   });
 
   it('una base del paso 2 (v1) con datos se actualiza sin perder nada', async () => {
