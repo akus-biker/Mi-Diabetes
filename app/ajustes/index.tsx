@@ -52,7 +52,10 @@ export default function Ajustes() {
         <View style={{ flex: 1 }}><Button kind="secondary" icon="bell-outline" title="Recordatorios" onPress={() => router.push('/ajustes/recordatorios')} /></View>
         <View style={{ flex: 1 }}><Button kind="secondary" icon="map-marker-outline" title="Zonas" onPress={() => router.push('/ajustes/zonas')} /></View>
       </Row>
-      <Button kind="secondary" icon="cloud-upload-outline" title="Backup de tus datos" onPress={() => router.push('/ajustes/backup')} />
+      <Row gap={8}>
+        <View style={{ flex: 1 }}><Button kind="secondary" icon="emoticon-happy-outline" title="Mascota" onPress={() => router.push('/ajustes/mascota')} /></View>
+        <View style={{ flex: 1 }}><Button kind="secondary" icon="cloud-upload-outline" title="Backup" onPress={() => router.push('/ajustes/backup')} /></View>
+      </Row>
       <Card>
         <T bold size={18}>Unidades</T>
         <T muted size={14}>Glucemia</T>

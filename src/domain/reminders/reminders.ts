@@ -23,7 +23,7 @@ export interface FollowUpSettings {
   hypoMin: number;
 }
 
-export type PlannedKind = 'basal' | 'post_bolus' | 'hypo_recheck' | 'pre_meal' | 'no_glucose';
+export type PlannedKind = 'basal' | 'post_bolus' | 'hypo_recheck' | 'pre_meal' | 'no_glucose' | 'greeting';
 
 /** Recordatorio "antes de comer": misma forma que el de basal, sin segundo aviso. */
 export type PreMealReminder = Omit<BasalReminder, 'nagAfterMin'>;

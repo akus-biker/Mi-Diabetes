@@ -28,7 +28,7 @@ export interface ImportSummary {
 }
 
 /** Recordatorios que existen una sola vez (no por id): el del backup reemplaza al del celular. */
-const SINGLETON_REMINDERS = ['post_bolus', 'hypo_recheck', 'no_glucose'];
+const SINGLETON_REMINDERS = ['post_bolus', 'hypo_recheck', 'no_glucose', 'greeting'];
 
 /** Tablas que el backup pisa enteras con la versión guardada. */
 const REPLACE_TABLES = new Set(['app_settings', 'therapy_profiles', 'therapy_segments']);

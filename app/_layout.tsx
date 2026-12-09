@@ -54,6 +54,7 @@ function Navigator() {
         <Stack.Screen name="ajustes/index" options={{ title: 'Ajustes' }} />
         <Stack.Screen name="ajustes/recordatorios" options={{ title: 'Recordatorios' }} />
         <Stack.Screen name="ajustes/zonas" options={{ title: 'Zonas de aplicación' }} />
+        <Stack.Screen name="ajustes/mascota" options={{ title: 'Mascota' }} />
         <Stack.Screen name="insulina/nueva" options={{ title: 'Registrar insulina' }} />
         <Stack.Screen name="reportes/index" options={{ title: 'Reportes' }} />
         <Stack.Screen name="reportes/pdf" options={{ title: 'PDF para el médico' }} />

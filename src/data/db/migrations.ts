@@ -231,6 +231,15 @@ const MIGRATIONS: ((db: SQLiteDatabase) => Promise<void>)[] = [
       );
     }
   },
+
+  // v4: la mascota (activada, cuál es y si los recordatorios usan su sonido).
+  async (db) => {
+    const cols = await db.getAllAsync<{ name: string }>('PRAGMA table_info(app_settings)');
+    const has = (c: string) => cols.some((x) => x.name === c);
+    if (!has('mascot_enabled')) await db.execAsync('ALTER TABLE app_settings ADD COLUMN mascot_enabled INTEGER NOT NULL DEFAULT 1');
+    if (!has('mascot_kind')) await db.execAsync("ALTER TABLE app_settings ADD COLUMN mascot_kind TEXT NOT NULL DEFAULT 'gota'");
+    if (!has('mascot_sound')) await db.execAsync('ALTER TABLE app_settings ADD COLUMN mascot_sound INTEGER NOT NULL DEFAULT 1');
+  },
 ];
 
 export const DEFAULT_HYPO_MESSAGE =

@@ -2,15 +2,17 @@ import * as Notifications from 'expo-notifications';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
 import {
-  planAfterGlucose, planAfterRapidDose, planBasalReminders, planNoGlucoseAlert, planPreMealReminders, selectSegment,
+  MASCOT_NAMES, mascotTitle, planAfterGlucose, planAfterRapidDose, planBasalReminders, planGreetings, planNoGlucoseAlert,
+  planPreMealReminders, selectSegment,
   type FollowUpPlan, type PendingNotification, type PlannedKind, type PlannedNotification, type SegmentLabel,
 } from '../../domain';
-import { getLatestGlucose } from '../../data/repositories/glucose';
+import { getLatestGlucose, listGlucoseSince } from '../../data/repositories/glucose';
+import { getSettings, type MascotSettings } from '../../data/repositories/settings';
 import { listBasalTimesSince } from '../../data/repositories/insulin';
 import { listMealTimesSince } from '../../data/repositories/meals';
 import { getActiveProfile } from '../../data/repositories/profile';
 import {
-  getFollowUpSettings, getNoGlucoseSettings, listBasalReminders, listPreMealReminders,
+  getFollowUpSettings, getGreetingSettings, getNoGlucoseSettings, listBasalReminders, listPreMealReminders,
 } from '../../data/repositories/reminders';
 
 /**
@@ -21,7 +23,10 @@ import {
  */
 
 export const CHANNEL_ID = 'recordatorios';
-const KINDS: PlannedKind[] = ['basal', 'post_bolus', 'hypo_recheck', 'pre_meal', 'no_glucose'];
+/** Canales con el sonido de la mascota (Android no deja cambiar el sonido de un canal ya creado). */
+export const MASCOT_CHANNEL_ID = 'mascota';
+export const MASCOT_ALERT_CHANNEL_ID = 'mascota_alerta';
+const KINDS: PlannedKind[] = ['basal', 'post_bolus', 'hypo_recheck', 'pre_meal', 'no_glucose', 'greeting'];
 
 let configured = false;
 
@@ -45,7 +50,39 @@ export async function configureNotifications() {
       vibrationPattern: [0, 300, 200, 300],
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
     });
+    await Notifications.setNotificationChannelAsync(MASCOT_CHANNEL_ID, {
+      name: 'Recordatorios de la mascota',
+      description: 'Los mismos recordatorios, con el sonido de la mascota',
+      importance: Notifications.AndroidImportance.HIGH,
+      sound: 'mascota.wav',
+      vibrationPattern: [0, 120, 80, 120, 80, 200],
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+    });
+    await Notifications.setNotificationChannelAsync(MASCOT_ALERT_CHANNEL_ID, {
+      name: 'Alertas de la mascota',
+      description: 'Volver a medir después de una hipo, con un sonido más insistente',
+      importance: Notifications.AndroidImportance.MAX,
+      sound: 'mascota_alerta.wav',
+      vibrationPattern: [0, 400, 200, 400, 200, 400],
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+    });
   }
+}
+
+/** Ajustes de la mascota, guardados en memoria para no leer la base en cada aviso. */
+let mascot: MascotSettings | null = null;
+export function setMascotForNotifications(m: MascotSettings) {
+  mascot = m;
+}
+async function currentMascot(db?: SQLiteDatabase): Promise<MascotSettings | null> {
+  if (!mascot && db) {
+    try {
+      mascot = (await getSettings(db)).mascot;
+    } catch {
+      return null;
+    }
+  }
+  return mascot;
 }
 
 export type PermissionState = 'granted' | 'denied' | 'undetermined';
@@ -92,19 +129,30 @@ async function listPending(): Promise<PendingNotification[]> {
   return out;
 }
 
+function channelFor(kind: PlannedKind | null, m: MascotSettings | null) {
+  if (!m?.enabled || !m.sound) return { channelId: CHANNEL_ID, sound: 'default' };
+  return kind === 'hypo_recheck'
+    ? { channelId: MASCOT_ALERT_CHANNEL_ID, sound: 'mascota_alerta.wav' }
+    : { channelId: MASCOT_CHANNEL_ID, sound: 'mascota.wav' };
+}
+
 async function schedule(n: PlannedNotification) {
+  const m = mascot;
+  const { channelId, sound } = channelFor(n.kind, m);
+  // La mascota "firma" el título; el texto (lo importante) queda igual.
+  const title = m?.enabled ? mascotTitle(n.kind, n.title, MASCOT_NAMES[m.kind]) : n.title;
   await Notifications.scheduleNotificationAsync({
     identifier: n.id,
     content: {
-      title: n.title,
+      title,
       body: n.body,
-      sound: 'default',
+      sound,
       data: { url: n.url, kind: n.kind, fireAt: n.fireAt },
     },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
       date: n.fireAt,
-      channelId: CHANNEL_ID,
+      channelId,
       // El control de una hipo tiene que sonar sí o sí a horario, aunque el celular ahorre batería.
       delivery: n.kind === 'hypo_recheck' ? 'alarmClock' : 'bestEffort',
     },
@@ -136,7 +184,7 @@ const MEAL_NAMES: Partial<Record<SegmentLabel, string>> = {
 export function syncScheduledReminders(db: SQLiteDatabase, nowMs = Date.now()) {
   return safely('recordatorios', async () => {
     const since = nowMs - 24 * 3600_000;
-    const [basal, preMeal, noGlucose, basalTaken, meals, last, profile, pending] = await Promise.all([
+    const [basal, preMeal, noGlucose, basalTaken, meals, last, profile, pending, greeting, recentGlucose, m] = await Promise.all([
       listBasalReminders(db),
       listPreMealReminders(db),
       getNoGlucoseSettings(db),
@@ -145,8 +193,12 @@ export function syncScheduledReminders(db: SQLiteDatabase, nowMs = Date.now()) {
       getLatestGlucose(db),
       getActiveProfile(db),
       listPending(),
+      getGreetingSettings(db),
+      listGlucoseSince(db, since),
+      currentMascot(db),
     ]);
-    for (const p of pending.filter((x) => x.kind === 'basal' || x.kind === 'pre_meal' || x.kind === 'no_glucose')) {
+    const CALENDAR: PlannedKind[] = ['basal', 'pre_meal', 'no_glucose', 'greeting'];
+    for (const p of pending.filter((x) => CALENDAR.includes(x.kind))) {
       await Notifications.cancelScheduledNotificationAsync(p.id);
     }
     if ((await getPermission()) !== 'granted') return;
@@ -164,6 +216,9 @@ export function syncScheduledReminders(db: SQLiteDatabase, nowMs = Date.now()) {
     ];
     const ng = planNoGlucoseAlert(last?.ts ?? null, noGlucose, nowMs);
     if (ng) plan.push(ng);
+    if (m?.enabled) {
+      plan.push(...planGreetings(greeting, recentGlucose.map((g) => g.ts), nowMs, MASCOT_NAMES[m.kind]));
+    }
     for (const n of plan) await schedule(n);
   });
 }
@@ -178,6 +233,7 @@ export function afterDoseSaved(
 ) {
   if (dose.kind === 'basal') return syncScheduledReminders(db);
   return safely('post-bolo', async () => {
+    await currentMascot(db);
     const [settings, pending] = await Promise.all([getFollowUpSettings(db), listPending()]);
     await apply(planAfterRapidDose(dose, settings, pending, Date.now()));
   });
@@ -190,6 +246,7 @@ export function afterGlucoseSaved(
   hypoThresholdMgdl: number,
 ) {
   return safely('glucemia', async () => {
+    await currentMascot(db);
     const [settings, pending] = await Promise.all([getFollowUpSettings(db), listPending()]);
     await apply(planAfterGlucose(reading, hypoThresholdMgdl, settings, pending, Date.now()));
     await syncScheduledReminders(db);
@@ -218,13 +275,19 @@ export function afterRecordChanged(db: SQLiteDatabase, change: { kind: 'glucose'
 }
 
 /** Para probar desde Ajustes que las notificaciones llegan. */
-export async function sendTestNotification() {
+export async function sendTestNotification(kind: PlannedKind | null = null) {
+  const m = mascot;
+  const { channelId, sound } = channelFor(kind, m);
+  const title = m?.enabled ? `${MASCOT_NAMES[m.kind]} te saluda` : 'Mi Diabetes';
+  const body = kind === 'hypo_recheck'
+    ? 'Así suena el aviso de volver a medir después de una hipo.'
+    : 'Así te van a llegar los recordatorios. ✅';
   await Notifications.scheduleNotificationAsync({
-    content: { title: 'Mi Diabetes', body: 'Así te van a llegar los recordatorios. ✅', sound: 'default' },
+    content: { title, body, sound },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
       seconds: 5,
-      channelId: CHANNEL_ID,
+      channelId,
     },
   });
 }

@@ -3,7 +3,10 @@ import { router, type Href } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
-import { configureNotifications, syncScheduledReminders } from '../../services/notifications/notifications';
+import {
+  configureNotifications, setMascotForNotifications, syncScheduledReminders,
+} from '../../services/notifications/notifications';
+import { useApp } from '../app/AppContext';
 import { mealFlow } from '../bolus/mealFlow';
 
 /**
@@ -16,6 +19,13 @@ export function NotificationBridge() {
   const db = useSQLiteContext();
   const response = Notifications.useLastNotificationResponse();
   const handled = useRef<string | null>(null);
+  const { settings } = useApp();
+  const { enabled, kind, sound } = settings.mascot;
+
+  // La mascota firma los recordatorios y les pone su sonido: si cambia, se re-agenda todo.
+  useEffect(() => {
+    setMascotForNotifications({ enabled, kind, sound });
+  }, [enabled, kind, sound]);
 
   useEffect(() => {
     configureNotifications().then(() => syncScheduledReminders(db));
@@ -23,7 +33,7 @@ export function NotificationBridge() {
       if (s === 'active') syncScheduledReminders(db);
     });
     return () => sub.remove();
-  }, [db]);
+  }, [db, enabled, kind, sound]);
 
   useEffect(() => {
     if (!response) return;
