@@ -18,7 +18,9 @@ const FACE: Record<MascotMood, Face> = {
   happy: 'happy', proud: 'happy', tired: 'tired', worried: 'worried', waiting: 'waiting', sleepy: 'sleepy',
 };
 
-function Eyes({ c1, c2, cy, face, lcd, blink }: { c1: number; c2: number; cy: number; face: Face; lcd?: boolean; blink: boolean }) {
+function Eyes({ c1, c2, cy, face, lcd, blink, look = 0 }: {
+  c1: number; c2: number; cy: number; face: Face; lcd?: boolean; blink: boolean; look?: number;
+}) {
   const ink = lcd ? LCD_INK : INK;
   return (
     <>
@@ -37,7 +39,7 @@ function Eyes({ c1, c2, cy, face, lcd, blink }: { c1: number; c2: number; cy: nu
         if (lcd) {
           return (
             <G key={cx}>
-              <Ellipse cx={cx} cy={cy + (face === 'waiting' ? -1 : 0)} rx={4} ry={face === 'worried' ? 5 : 6} fill={ink} />
+              <Ellipse cx={cx + look} cy={cy + (face === 'waiting' ? -1 : 0)} rx={4} ry={face === 'worried' ? 5 : 6} fill={ink} />
               {brow}
             </G>
           );
@@ -46,8 +48,8 @@ function Eyes({ c1, c2, cy, face, lcd, blink }: { c1: number; c2: number; cy: nu
         return (
           <G key={cx}>
             <Circle cx={cx} cy={cy} r={r} fill="#FFFFFF" />
-            <Circle cx={cx + (face === 'happy' ? 1 : 0)} cy={cy + lookUp} r={face === 'worried' ? 3 : 3.6} fill={ink} />
-            {face === 'happy' ? <Circle cx={cx + 2} cy={cy - 1} r={1.2} fill="#FFFFFF" /> : null}
+            <Circle cx={cx + (face === 'happy' ? 1 : 0) + look} cy={cy + lookUp} r={face === 'worried' ? 3 : 3.6} fill={ink} />
+            {face === 'happy' ? <Circle cx={cx + 2 + look} cy={cy - 1} r={1.2} fill="#FFFFFF" /> : null}
             {brow}
           </G>
         );
@@ -126,13 +128,13 @@ function Extras({ mood, x, y, sweat }: { mood: MascotMood; x: number; y: number;
   }
   return null;
 }
-function Arms({ face, left, right, color, up, wave }: {
-  face: Face; left: [number, number]; right: [number, number]; color: string; up: number; wave?: Animated.Value;
+function Arms({ face, left, right, color, up, wave, waving }: {
+  face: Face; left: [number, number]; right: [number, number]; color: string; up: number; wave?: Animated.Value; waving?: boolean;
 }) {
   const [lx, ly] = left;
   const [rx, ry] = right;
   const s = { stroke: color, strokeWidth: 6, strokeLinecap: 'round' as const };
-  if (face === 'happy') {
+  if (face === 'happy' || (waving && face !== 'worried')) {
     return (
       <>
         <Path d={`M${lx} ${ly} L${lx - 15} ${ly + 14}`} {...s} />
@@ -178,10 +180,14 @@ export interface FigureProps {
   sweat?: Animated.Value;
   /** Valor chiquito en la pantalla del glucómetro (ej. "112"). */
   value?: string;
+  /** Hacia dónde mira (-3 izquierda … 3 derecha). */
+  look?: number;
+  /** Saluda con el brazo aunque no esté contenta (animación de "hola"). */
+  waving?: boolean;
 }
 
 /** Devuelve el contenido del <Svg> (sin la sombra del piso). */
-export function MascotFigure({ kind, mood, blink, wave, sweat, value }: FigureProps): ReactNode {
+export function MascotFigure({ kind, mood, blink, wave, sweat, value, look = 0, waving }: FigureProps): ReactNode {
   const face = FACE[mood];
   if (kind === 'pluma') {
     const dark = '#075063';
@@ -198,8 +204,8 @@ export function MascotFigure({ kind, mood, blink, wave, sweat, value }: FigurePr
         </SvgText>
         <Rect x={62} y={136} width={36} height={12} rx={4} fill={dark} />
         <Path d="M68 138 v8 M74 138 v8 M80 138 v8 M86 138 v8 M92 138 v8" stroke="#0B8AA8" strokeWidth={2} />
-        <Arms face={face} left={[56, 96]} right={[104, 92]} color={dark} up={22} wave={wave} />
-        <Eyes c1={70} c2={90} cy={70} face={face} blink={blink} />
+        <Arms face={face} left={[56, 96]} right={[104, 92]} color={dark} up={22} wave={wave} waving={waving} />
+        <Eyes c1={70} c2={90} cy={70} face={face} blink={blink} look={look} />
         <Cheeks a={62} b={98} y={84} face={face} />
         <Mouth cx={80} cy={84} face={face} />
         <Extras mood={mood} x={36} y={52} sweat={sweat} />
@@ -220,8 +226,8 @@ export function MascotFigure({ kind, mood, blink, wave, sweat, value }: FigurePr
         ) : null}
         <Circle cx={66} cy={126} r={8} fill="#5B3FB8" />
         <Circle cx={94} cy={126} r={8} fill="#5B3FB8" />
-        <Arms face={face} left={[40, 104]} right={[120, 100]} color={dark} up={22} wave={wave} />
-        <Eyes c1={68} c2={92} cy={78} face={face} lcd blink={blink} />
+        <Arms face={face} left={[40, 104]} right={[120, 100]} color={dark} up={22} wave={wave} waving={waving} />
+        <Eyes c1={68} c2={92} cy={78} face={face} lcd blink={blink} look={look} />
         <Mouth cx={80} cy={90} face={face} lcd />
         <Extras mood={mood} x={26} y={50} sweat={sweat} />
       </>
@@ -233,8 +239,8 @@ export function MascotFigure({ kind, mood, blink, wave, sweat, value }: FigurePr
       <Legs xl={68} xr={92} y0={148} color={dark} />
       <Path d="M80 12 C70 34 34 72 34 108 A46 46 0 0 0 126 108 C126 72 90 34 80 12Z" fill="#E5484D" />
       <Ellipse cx={56} cy={86} rx={6} ry={13} fill="#FFFFFF" opacity={0.35} rotation={20} originX={56} originY={86} />
-      <Arms face={face} left={[37, 116]} right={[123, 112]} color={dark} up={20} wave={wave} />
-      <Eyes c1={66} c2={94} cy={104} face={face} blink={blink} />
+      <Arms face={face} left={[37, 116]} right={[123, 112]} color={dark} up={20} wave={wave} waving={waving} />
+      <Eyes c1={66} c2={94} cy={104} face={face} blink={blink} look={look} />
       <Cheeks a={55} b={105} y={118} face={face} />
       <Mouth cx={80} cy={118} face={face} />
       <Extras mood={mood} x={30} y={70} sweat={sweat} />
