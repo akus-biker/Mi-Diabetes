@@ -251,3 +251,33 @@ export function planGreetings(
   }
   return out;
 }
+
+/**
+ * Consejito que da la mascota en cada pantalla al tocarla (cuando está todo tranquilo).
+ * Con glucemia baja o alta se muestra su mensaje de seguridad en lugar de esto.
+ */
+const SCREEN_TIPS: [RegExp, readonly string[]][] = [
+  [/^\/glucemia/, ['Anotá el momento (ayunas, antes de comer…): me ayuda a entenderte.', '¡Cada medición cuenta!']],
+  [/^\/voy-a-comer/, ['Contá bien los carbos y la calculadora hace el resto.', 'Si dudás de una porción, mejor pesala.']],
+  [/^\/insulina/, ['Rotá las zonas: tu piel te lo agradece.', 'Registrar cada dosis me ayuda a calcular la insulina activa.']],
+  [/^\/alimentos/, ['¿Sabías que podés escanear el código de barras?', 'Guardá tus comidas de siempre y cargarlas es un toque.']],
+  [/^\/reportes/, ['Mirá la tendencia, no un número suelto.', 'Podés armar un PDF para llevarle a tu médico.']],
+  [/^\/historial/, ['Tocá un registro para corregirlo o borrarlo.']],
+  [/^\/registro/, ['Corregí con calma: los datos buenos ayudan a decidir mejor.']],
+  [/^\/perfil/, ['Estos valores los define tu médico. Yo solo hago las cuentas.']],
+  [/^\/ajustes\/mascota/, ['¡Acá me podés cambiar el sonido y el saludo!']],
+  [/^\/ajustes\/recordatorios/, ['Yo te aviso, vos te cuidás. ¡Trato hecho!']],
+  [/^\/ajustes/, ['Desde Mascota me podés cambiar el sonido.', 'Hacé un backup de vez en cuando, por las dudas.']],
+];
+const FALLBACK_TIPS = ['¡Jaja, cosquillas!', '¡Estamos juntos en esto!', 'Vos podés.', 'Un día a la vez.'] as const;
+
+export function screenTip(path: string, seed: number): string {
+  for (const [re, tips] of SCREEN_TIPS) if (re.test(path)) return pick(tips, seed);
+  return pick(FALLBACK_TIPS, seed);
+}
+
+/** Lo que dice al tocarla en cualquier pantalla: si hay algo importante (baja o alta), eso primero. */
+export function tapMessage(state: MascotState, path: string, seed: number): string {
+  if (state.mood === 'worried' || state.mood === 'tired') return state.message;
+  return screenTip(path, seed);
+}

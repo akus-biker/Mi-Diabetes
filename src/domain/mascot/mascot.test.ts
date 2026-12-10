@@ -1,5 +1,5 @@
 import {
-  FORBIDDEN_WHEN_LOW, GREETING_MSGS, planGreetings, mascotState, mascotTitle, measuringStreak, reactionToNewReading, todayInRangePct,
+  FORBIDDEN_WHEN_LOW, GREETING_MSGS, planGreetings, screenTip, tapMessage, mascotState, mascotTitle, measuringStreak, reactionToNewReading, todayInRangePct,
   type MascotInput,
 } from './mascot';
 
@@ -117,5 +117,24 @@ describe('saludo diario', () => {
   it('si ya mediste esa mañana, no saluda', () => {
     const early = new Date(2026, 11, 9, 6, 0).getTime();
     expect(planGreetings(g, [at(9, 7)], early, 'Gota', 0)).toEqual([]);
+  });
+});
+
+describe('la mascota en todas las pantallas', () => {
+  it('da un consejo según la pantalla', () => {
+    expect(screenTip('/insulina/nueva', 0)).toMatch(/zonas/);
+    expect(screenTip('/algo-raro', 0)).toBeTruthy();
+  });
+  it('con glucemia baja, al tocarla en cualquier pantalla (incluso el bolo) dice lo de seguridad', () => {
+    for (const path of ['/voy-a-comer/bolo', '/insulina/nueva', '/alimentos', '/ajustes']) {
+      for (let seed = 0; seed < 6; seed++) {
+        const m = tapMessage(state(55, 5 * MIN), path, seed);
+        expect(m).toMatch(/azúcar/);
+        expect(m).not.toMatch(FORBIDDEN_WHEN_LOW);
+      }
+    }
+  });
+  it('con todo tranquilo, el consejo de la pantalla', () => {
+    expect(tapMessage(state(120), '/insulina/nueva', 0)).toMatch(/zonas/);
   });
 });

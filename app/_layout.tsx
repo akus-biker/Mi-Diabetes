@@ -6,6 +6,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DATABASE_NAME, initDatabase } from '../src/data/db/init';
 import { AppProvider } from '../src/features/app/AppContext';
+import { HeaderMascot } from '../src/features/mascot/HeaderMascot';
 import { NotificationBridge } from '../src/features/notifications/NotificationBridge';
 import { FONT, useIsDark, usePalette } from '../src/ui/theme';
 
@@ -39,10 +40,12 @@ function Navigator() {
           headerTintColor: p.text,
           headerShadowVisible: false,
           animation: 'ios_from_right',
+          // La mascota acompaña en todas las pantallas (arriba a la derecha).
+          headerRight: () => <HeaderMascot />,
         }}
       >
         <Stack.Screen name="index" options={{ title: 'Mi Diabetes', headerShown: false }} />
-        <Stack.Screen name="bienvenida" options={{ title: 'Antes de empezar', headerBackVisible: false }} />
+        <Stack.Screen name="bienvenida" options={{ title: 'Antes de empezar', headerBackVisible: false, headerRight: undefined }} />
         <Stack.Screen name="glucemia/nueva" options={{ title: 'Nueva glucemia' }} />
         <Stack.Screen name="voy-a-comer/carbos" options={{ title: '1 · ¿Qué vas a comer?' }} />
         <Stack.Screen name="voy-a-comer/glucemia" options={{ title: '2 · Tu glucemia' }} />
