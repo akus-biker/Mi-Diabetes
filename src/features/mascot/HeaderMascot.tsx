@@ -49,7 +49,7 @@ export function HeaderMascot() {
         hitSlop={8}
         style={{ marginRight: 4 }}
       >
-        <Mascot kind={kind} mood={state.mood} size={38} bump={bump} value={last ? formatGlucose(last.valueMgdl, settings.glucoseUnit) : undefined} />
+        <Mascot kind={kind} mood={state.mood} size={44} bump={bump} value={last ? formatGlucose(last.valueMgdl, settings.glucoseUnit) : undefined} />
       </Pressable>
       <Modal visible={bubble !== null} transparent animationType="fade" onRequestClose={() => setBubble(null)}>
         <Pressable style={{ flex: 1 }} onPress={() => setBubble(null)} accessibilityLabel="Cerrar">
